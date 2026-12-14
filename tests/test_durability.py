@@ -50,7 +50,7 @@ class DurabilityTests(unittest.TestCase):
                 self.assertEqual(c.execute("PRAGMA synchronous").fetchone()[0], 2)
                 self.assertEqual(c.execute("PRAGMA integrity_check").fetchone()[0], "ok")
 
-    def test_killed_writer_never_leaves_half_transition(self):
+    def test_stale_revision_rolls_back_whole_transaction(self):
         # BEGIN IMMEDIATE + rollback on exception: a workflow is never half-moved.
         with tempfile.TemporaryDirectory() as d:
             db = Path(d) / "s.sqlite3"

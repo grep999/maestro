@@ -227,7 +227,9 @@ class WorkflowTests(unittest.TestCase):
             con.close()
 
     def test_gate_runner_produces_verified_check(self):
-        runner = GateRunner(self.tmp.name)
+        import hashlib
+        logs = Path(self.tmp.name) / "logs"
+        runner = GateRunner(self.tmp.name, log_dir=logs)
         results = runner.run([CheckSpec(name="py-ok", command=["python", "-c", "print('ok')"])])
         self.assertEqual(len(results), 1)
         r = results[0]
@@ -235,6 +237,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(r["exit_code"], 0)
         self.assertEqual(r["evidence_class"], "VERIFIED")
         self.assertEqual(len(r["log_hash"]), 64)
+        # O1: the evidence has a body — the persisted log re-hashes to log_hash
+        self.assertTrue(Path(r["log_path"]).is_file())
+        self.assertEqual(hashlib.sha256(Path(r["log_path"]).read_bytes()).hexdigest(), r["log_hash"])
 
     def test_echo_adapter_and_registry(self):
         adapter = get_registry().get("echo")

@@ -7,6 +7,7 @@ import socket
 import subprocess
 import sys
 import time
+import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -33,6 +34,7 @@ class CheckResult:
     ran_on_sha: str
     category: str
     duration_ms: int
+    log_path: str | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -94,12 +96,15 @@ class GateRunner:
         workspace: str | Path = ".",
         runner_identity: str | None = None,
         timeout: int = 120,
+        log_dir: str | Path | None = None,
     ):
         self.workspace = Path(workspace).resolve()
         if not self.workspace.is_dir():
             raise ValueError(f"workspace directory does not exist: {self.workspace}")
         self.runner_identity = runner_identity or f"gate-runner@{socket.gethostname()}"
         self.default_timeout = timeout
+        # Evidence has a body: persist the raw log so the engine can re-hash it.
+        self.log_dir = Path(log_dir) if log_dir else None
 
     def run_spec(self, spec: CheckSpec) -> CheckResult:
         cmd_list = (
@@ -136,6 +141,11 @@ class GateRunner:
 
         elapsed_ms = int((time.monotonic() - started) * 1000)
         log_hash = hashlib.sha256(raw_log).hexdigest()
+        log_path = None
+        if self.log_dir is not None:
+            self.log_dir.mkdir(parents=True, exist_ok=True)
+            log_path = str(self.log_dir / f"{int(time.time())}-{uuid.uuid4().hex[:8]}-{spec.name[:48]}.log")
+            Path(log_path).write_bytes(raw_log)
         return CheckResult(
             name=spec.name,
             outcome=outcome,
@@ -148,6 +158,7 @@ class GateRunner:
             ran_on_sha=sha,
             category=spec.category,
             duration_ms=elapsed_ms,
+            log_path=log_path,
         )
 
     def run(self, specs: list[CheckSpec]) -> list[dict]:

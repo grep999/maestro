@@ -574,19 +574,19 @@ class Maestro:
                             f"check '{c.get('name')}' has non-verified evidence class: {ev_cls}"
                         )
                     if enforce_verified:
+                        # O1: evidence has a body. Single proof path — the log file,
+                        # persisted by the gate runner, re-hashed here. No trust branch.
                         log_path = c.get("log_path")
                         if log_path:
-                            # our gate runner persists the log; verify file + hash
                             allowed = Path(self.database).resolve().parent / "logs"
                             try:
                                 proof = _under_dir(log_path, allowed) and _file_sha256(Path(log_path)) == c.get("log_hash")
                             except OSError:
                                 proof = False  # file vanished mid-read: reject, never crash the review
                         else:
-                            # remote GateRunner: in-memory hash + runner identity + git sha.
-                            # ponytail: cannot re-verify without a persisted log; forgery
-                            # ceiling stands until receipts come from a distinct principal.
-                            proof = bool(c.get("runner_identity")) and bool(c.get("ran_on_sha"))
+                            # ponytail: identity strings alone were the forgery ceiling; now rejected.
+                            # The full fix (signed receipts from a distinct principal) is O1+.
+                            proof = False
                         if (
                             ev_cls != "VERIFIED"
                             or c.get("exit_code") != 0

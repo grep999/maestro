@@ -60,7 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     x = s.add_parser("coding-seed-work")
     x.add_argument("wid")
-    x.add_argument("--revision", type=int, required=True)
+    x.add_argument("--revision", type=int, default=None, help="default: current revision read now")
     x.add_argument("--actor", default="orchestrator")
 
     x = s.add_parser("show")
@@ -77,19 +77,19 @@ def build_parser() -> argparse.ArgumentParser:
         x = s.add_parser(cmd)
         x.add_argument("wid")
         x.add_argument("packet")
-        x.add_argument("--revision", type=int, required=True)
+        x.add_argument("--revision", type=int, default=None, help="default: current revision read now")
         x.add_argument("--actor", default=default_actor)
 
     for cmd in ("begin-momentum", "submit-mastery", "unblock"):
         x = s.add_parser(cmd)
         x.add_argument("wid")
-        x.add_argument("--revision", type=int, required=True)
+        x.add_argument("--revision", type=int, default=None, help="default: current revision read now")
         x.add_argument("--actor", default="orchestrator")
 
     x = s.add_parser("review")
     x.add_argument("wid")
     x.add_argument("verdict", choices=["PASS", "FAIL", "BLOCKED", "CONDITIONAL"])
-    x.add_argument("--revision", type=int, required=True)
+    x.add_argument("--revision", type=int, default=None, help="default: current revision read now")
     x.add_argument("--findings", default="[]")
     x.add_argument("--evidence", default="[]")
     x.add_argument("--actor", default="independent_reviewer")
@@ -99,7 +99,7 @@ def build_parser() -> argparse.ArgumentParser:
     x = s.add_parser("cancel")
     x.add_argument("wid")
     x.add_argument("reason")
-    x.add_argument("--revision", type=int, required=True)
+    x.add_argument("--revision", type=int, default=None, help="default: current revision read now")
     x.add_argument("--actor", default="human")
 
     x = s.add_parser("add-work")
@@ -109,19 +109,19 @@ def build_parser() -> argparse.ArgumentParser:
     x.add_argument("role")
     x.add_argument("--acceptance", required=True)
     x.add_argument("--dependencies", default="[]")
-    x.add_argument("--revision", type=int, required=True)
+    x.add_argument("--revision", type=int, default=None, help="default: current revision read now")
     x.add_argument("--actor", default="orchestrator")
 
     x = s.add_parser("start-work")
     x.add_argument("wid")
     x.add_argument("item")
-    x.add_argument("--revision", type=int, required=True)
+    x.add_argument("--revision", type=int, default=None, help="default: current revision read now")
     x.add_argument("--actor", default="human")
 
     x = s.add_parser("complete-work")
     x.add_argument("wid")
     x.add_argument("item")
-    x.add_argument("--revision", type=int, required=True)
+    x.add_argument("--revision", type=int, default=None, help="default: current revision read now")
     x.add_argument("--evidence", required=True)
     x.add_argument("--actor", default="human")
 
@@ -155,6 +155,7 @@ def build_parser() -> argparse.ArgumentParser:
     x = s.add_parser("run-checks")
     x.add_argument("--workspace", default=".")
     x.add_argument("--preset", default="python")
+    x.add_argument("--log-dir", default=None, help="default: <db dir>/logs (required for VERIFIED proof)")
 
     return p
 
@@ -173,9 +174,13 @@ def main(argv=None) -> int:
             else:
                 out = {"adapter": a.name, "healthy": True, "capabilities": adapter.capabilities().__dict__}
         elif a.cmd == "run-checks":
-            out = GateRunner(a.workspace).run_preset(a.preset)
+            log_dir = a.log_dir or str(Path(a.db).resolve().parent / "logs")
+            out = GateRunner(a.workspace, log_dir=log_dir).run_preset(a.preset)
         else:
             e = Maestro(a.db)
+            if getattr(a, "revision", None) is None and getattr(a, "wid", None):
+                # ponytail: read-then-write; a concurrent bump still fails closed as stale.
+                a.revision = e.get(a.wid)["revision"]
             if a.cmd == "start":
                 out = e.start(
                     a.project_id,
