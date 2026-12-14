@@ -241,4 +241,4 @@ Also accepted as documented ceilings (not blockers):
 - `required: false` on failing checks is reviewer-visible in the packet; the independent
   reviewer, not the engine, is the guard. `review` records all checks verbatim.
 
-Round 3: clean pass on the final diff (see record below).
+Round 3 (final diff): qwenf SHIP, nemosuper SHIP, glm53flash FIX-FIRST (unwrapped `_file_sha256` OSError race). Wrapped; 32 tests green. Three rounds, 9 lane verdicts, 6 real fixes, 1 rebutted false claim.

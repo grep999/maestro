@@ -576,7 +576,10 @@ class Maestro:
                     if enforce_verified:
                         log_path = c.get("log_path")
                         allowed = Path(self.database).resolve().parent / "logs"
-                        proof = _under_dir(log_path, allowed) and _file_sha256(Path(log_path)) == c.get("log_hash")
+                        try:
+                            proof = _under_dir(log_path, allowed) and _file_sha256(Path(log_path)) == c.get("log_hash")
+                        except OSError:
+                            proof = False  # file vanished mid-read: reject, never crash the review
                         if (
                             ev_cls != "VERIFIED"
                             or c.get("exit_code") != 0
