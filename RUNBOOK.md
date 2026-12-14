@@ -1,0 +1,165 @@
+# Maestro Engine Rebuild — Runbook v1
+
+Durable rebuild of the Maestro workflow engine at a new location, adopting the
+hardened 992-line engine, fixing the review findings, migrating the live DB,
+and cutting over all entry points.
+
+## Targets and defaults
+
+- New build location: `/home/m/src/maestro` (git repo, branch `main`, tag `v0.3.1` at completion).
+- Live DB: `/home/m/.maestro/state.sqlite3` (7 workflows, 300 events, 63 work items, 11 assignments).
+- Backup dir: `/home/m/.maestro/backup/`.
+- Source artifacts (provenance recorded, not vendored):
+  - `~/Downloads/maestro-main-1.zip` (v0.3.0 tree, 60 entries) — docs/schemas/CLI base.
+  - `~/Downloads/maestro-engine-full.py` (992 lines) — new engine.
+  - Deployed `/tmp/maestro-main` (v0.2.0, engine sha `9b65b6…`) — reference only, never modified.
+- Session skill docs updated: `maestro-workflow` (engine-invariants, cli-invocation), `hive-maestro-playbook` if it names `/tmp` paths.
+
+## Behavior changes the new engine introduces (must be surfaced, not silent)
+
+1. `PASS` requires ≥1 required check in the momentum packet (empty `checks: []` no longer passes).
+2. A check carrying `evidence_class` must be `VERIFIED` to support `PASS`. `log_hash`/`exit_code`
+   enforcement only if `require_verified_checks=1` (default off).
+3. `CONDITIONAL` requires non-empty findings (tracked conditions).
+4. Reviewer actor may not equal builder actor (case-insensitive), once builder_actor is set.
+5. `deliver` cannot overwrite a submitted candidate until FAIL returns to MOMENTUM.
+6. `add_work_item` / `change_work_item` no longer bump the workflow revision — live assignments
+   survive work-item churn.
+7. Legacy rows must be backfilled (`*_cycle` columns) or `begin_momentum` rejects old GROUNDING
+   packets — see Phase 3.
+
+## Phase 0 — Preflight (read-only)
+
+0.1 Capture artifact hashes into `PROVENANCE.md`:
+```bash
+sha256sum ~/Downloads/maestro-main-1.zip ~/Downloads/maestro-main.zip ~/Downloads/maestro-engine-full.py /tmp/maestro-main/maestro/engine.py
+```
+0.2 Capture live DB state vector (per workflow: id, stage, status, cycle, revision, packet presence)
+to `migration/pre_state.json`. Acceptance: matches the values read on 2026-12-14
+(828514ae GROUNDING ACTIVE cyc13 rev140; 27f772f6 CANCELLED; 6cb222ea + 8b56b84f COMPLETED;
+81dd1b41 / ba359787 / 3a6351c1 GROUNDING ACTIVE cyc1).
+0.3 Hot backup:
+```bash
+mkdir -p /home/m/.maestro/backup
+sqlite3 /home/m/.maestro/state.sqlite3 ".backup '/home/m/.maestro/backup/state-PRE.sql.bak'"
+sha256sum /home/m/.maestro/backup/state-PRE.sql.bak
+```
+Acceptance: `PRAGMA integrity_check` on backup returns `ok`. Rollback anchor for the whole run.
+
+## Phase 1 — New tree
+
+1.1 `git init /home/m/src/maestro` (branch `main`), `.gitignore`: `__pycache__/`, `*.sqlite3*`, `.venv/`.
+1.2 Extract `maestro-main-1.zip` into the tree (gives v0.3.0 docs, schemas, tests, adapters stub, pyproject).
+1.3 Replace `maestro/engine.py` with `maestro-engine-full.py` (byte copy, hash recorded in PROVENANCE).
+1.4 Commit: `base: v0.3.0 tree + full engine` (sha recorded).
+
+## Phase 2 — Refactor work list (each item: edit + acceptance test)
+
+- R1 Engine adoption checklist — verify full.py actually closes findings F1–F6
+  (dup `_stage_clear`, TOCTOU gates, revision-driven staleness, CONDITIONAL, reviewer
+  independence, learn/progress contradiction). Confirmed by source read; each gets a
+  regression test in R7. Remaining gaps after adoption: none of F1–F6.
+- R2 Indexes + duplicate guard (migration SQL, applied in Phase 3):
+  ```sql
+  CREATE INDEX IF NOT EXISTS idx_events_wf ON events(workflow_id, seq);
+  CREATE INDEX IF NOT EXISTS idx_work_items_wf ON work_items(workflow_id, status);
+  CREATE INDEX IF NOT EXISTS idx_assignments_wf ON assignments(workflow_id, status);
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_assignments_open
+    ON assignments(workflow_id, stage, role)
+    WHERE status IN ('PROPOSED','ACCEPTED','RUNNING');
+  ```
+  Precondition: dedupe existing open assignments first (Phase 3 step 3.3) — the live DB
+  has 2 violating groups (ARCHITECT ×2, RESEARCHER ×9 on `81dd1b41`).
+- R3 Durability: `PRAGMA synchronous=FULL` in `Maestro._db()` (one line, next to `busy_timeout`).
+  Acceptance: `PRAGMA synchronous` returns 2 (FULL) on a fresh connection.
+- R4 `maestro/adapters/protocol.py` — minimal stdlib implementation (`abc` + `dataclasses`:
+  `AdapterCapability`, `AdapterError`, `AgentAdapter`, `AgentEvent`, `AgentResult`,
+  `AssignmentPacket`, `EventKind`, `Registry`, `get_registry`, `register_adapter`),
+  ~80 lines, no dependencies, so `adapters/__init__.py` imports stop being dead.
+  ponytail: single-file protocol, no plugin discovery — add when a second adapter exists.
+- R5 CLI (`maestro/cli.py`): add `--actor` to all write subcommands (default per command,
+  same as engine defaults), `--candidate-ref` and `--require-verified` on `review`.
+  Keep all existing flags/JSON shapes identical. Acceptance: every old invocation form
+  from `cli-invocation.md` still parses (quoting suite from the skill reference).
+- R6 Migration ledger: skip (full.py's idempotent `ALTER` map is enough for one deploy
+  target). Add a `schema_migrations` table only when a second deployment target exists.
+- R7 Test suite: port the 8 existing tests, then add one test per fixed invariant:
+  `test_pass_requires_required_checks`, `test_conditional_requires_findings`,
+  `test_reviewer_cannot_equal_builder`, `test_assignment_survives_work_item_churn`,
+  `test_stale_cycle_grounding_rejected`, `test_candidate_not_overwritten_after_submit`,
+  `test_completed_progress_must_be_explicit_100`, `test_failed_checks_block_pass`.
+  Acceptance: `python3 -m unittest discover -s tests -v` — 16 tests, all green.
+- R8 Docs consistency: README + `docs/PHASE0_HARDENING.md` claims matched to actual code
+  (CONDITIONAL semantics = findings tracked, stage still advances; verified-check gate off
+  by default). `STAGE_MODEL.md` CONDITIONAL row updated. `REPOSITORY_STATUS.md` refreshed.
+
+## Phase 3 — Data migration (on a COPY first)
+
+3.1 Copy backup → `state-MIG.sqlite3`; run `python3 -c "from maestro.engine import Maestro; Maestro('/path/state-MIG.sqlite3')"`
+    to apply the 8-column ALTER map. Acceptance: `PRAGMA table_info(workflows)` shows all new columns.
+3.2 Backfill cycle tags:
+    ```sql
+    UPDATE workflows SET grounding_cycle=cycle WHERE grounding<>'{}';
+    UPDATE workflows SET momentum_cycle=cycle  WHERE momentum<>'{}';
+    UPDATE workflows SET mastery_cycle=cycle   WHERE mastery<>'{}';
+    UPDATE workflows SET candidate_submitted=1 WHERE stage IN ('MASTERY','REPETITION') AND momentum<>'{}';
+    ```
+    Assumption recorded: existing packets belong to the row's current cycle (4 live GROUNDING
+    rows, no MASTERY rows). `builder_actor` stays NULL for legacy rows → independence check
+    activates for future deliveries only. Documented in migration log.
+3.3 Dedupe open assignments: for each (workflow, stage, role) group keep the newest
+    (`max(created_at, id)`), `CANCELLED` the rest with reason `superseded duplicate`.
+3.4 Apply R2 indexes to the copy. Acceptance: unique index creation succeeds.
+3.5 Functional probe on the copy, all read/write via CLI against it:
+    - `show` / `list` / `events` / `work-items` / `assignments` on every workflow.
+    - `begin-momentum` on `81dd1b41` (backfilled row) — must NOT raise
+      `Momentum requires current-cycle Grounding`.
+    Acceptance: zero errors across all 7 workflows.
+3.6 Atomic swap: `mv state-MIG.sqlite3 → /home/m/.maestro/state.sqlite3` after a fresh
+    pre-swap backup. Rollback: restore Phase 0 backup.
+
+## Phase 4 — Cutover
+
+4.1 Entry point: all invocation switches to
+    `PYTHONPATH=/home/m/src/maestro python3 -m maestro --db /home/m/.maestro/state.sqlite3`.
+4.2 `session_start.sh` (ramshield profile): replace the `/tmp` unzip self-heal block with a
+    check that `PYTHONPATH=/home/m/src/maestro python3 -c "import maestro"` succeeds and the
+    git tree is clean; fail with the repo path otherwise. Keep a `.bak` of the old script.
+4.3 Skills: rewrite `maestro-workflow/references/engine-invariants.md` (gaps table → enforced
+    table + the 7 behavior changes above), update `cli-invocation.md` paths/self-heal text,
+    grep `hive-maestro-playbook` for `/tmp/maestro-main` and update.
+4.4 Memory: update the maestro note (new path, new invariants, dedupe outcome).
+4.5 `/tmp/maestro-main` left untouched until Phase 5 passes, then removed (volatile anyway).
+4.6 ponytail: no `pip install -e`, no venv — PYTHONPATH is the deploy mechanism and it works.
+
+## Phase 5 — Verification gate (all must pass before declaring done)
+
+| # | Command | Expected |
+|---|---------|----------|
+| 5.1 | `python3 -m unittest discover -s tests -v` (in `/home/m/src/maestro`) | 16/16 PASS |
+| 5.2 | `python3 scripts/validate_contracts.py` | PASS 3/3 |
+| 5.3 | Full-cycle CLI smoke on a throwaway DB: start → ground → begin-momentum → deliver → submit-mastery → review PASS (reviewer ≠ builder) → learn | every step exit 0 |
+| 5.4 | Same smoke with reviewer == builder | exit 2, `reviewer independence violated` |
+| 5.5 | assign → add-work → assignment ACCEPTED (no revision bump) | exit 0 |
+| 5.6 | Read-only pass over live DB: show/list/events/work-items/assignments ×7 workflows | exit 0 |
+| 5.7 | `PRAGMA synchronous` on live connection | 2 |
+| 5.8 | `git -C /home/m/src/maestro status` clean, tag `v0.3.1` | clean |
+
+## Phase 6 — Report
+
+Evidence table: artifact SHAs, git commit SHAs, test counts, live DB revision vector
+before/after, backup path + hash, skill files changed. Any NOT RUN / BLOCKED item stated
+explicitly with the exact command for manual rerun.
+
+## Rollback (any phase)
+
+1. Restore DB: `cp backup/state-PRE.sql.bak → /home/m/.maestro/state.sqlite3` (+ WAL/SHM removed).
+2. Restore `session_start.sh.bak`.
+3. PYTHONPATH back to `/tmp/maestro-main` (untouched during the run).
+4. `~/src/maestro` stays as a git repo — history preserved, no cleanup needed.
+
+## Open default (override by saying so)
+
+- Build location defaults to `/home/m/src/maestro`.
+- `require_verified_checks` stays 0 (log_hash gate off) — deterministic gate runner is
+  explicitly listed as Phase 1+ in PHASE0_HARDENING.md.

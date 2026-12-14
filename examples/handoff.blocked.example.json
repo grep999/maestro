@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "project_id": "example-project",
+  "task_id": "EX-014",
+  "role": "BUILDER",
+  "stage": "MOMENTUM",
+  "status": "blocked",
+  "base_sha": "0123456789abcdef0123456789abcdef01234567",
+  "candidate_sha": "0123456789abcdef0123456789abcdef01234567",
+  "summary": "The repository could be inspected but no write-capable execution environment was available.",
+  "changed_paths": [],
+  "checks": [
+    {
+      "name": "source inventory",
+      "outcome": "passed",
+      "command": "python scripts/inventory.py",
+      "exit_code": 0
+    }
+  ],
+  "blockers": [
+    "No authorized write workspace was provisioned."
+  ],
+  "known_risks": [
+    "The inventory has not been independently reviewed."
+  ],
+  "next_action": "Provision an authorized workspace or keep the task read-only.",
+  "created_at": "2026-11-16T00:00:00Z"
+}

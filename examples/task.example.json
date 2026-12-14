@@ -1,0 +1,37 @@
+{
+  "schema_version": 2,
+  "project_id": "example-project",
+  "task_id": "EX-014",
+  "title": "Prove the import boundary",
+  "outcome": "Import a representative project without changing its source of truth.",
+  "baseline": {
+    "type": "git",
+    "ref": "main",
+    "sha": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "stage": "GROUNDING",
+  "owner": "ARCHITECT",
+  "reviewer": "INDEPENDENT_REVIEWER",
+  "scope": [
+    "inspect manifest and source tree",
+    "build a read-only inventory",
+    "produce a reproducible import report"
+  ],
+  "exclusions": [
+    "no source edits",
+    "no remote push"
+  ],
+  "dependencies": [],
+  "acceptance": [
+    "every discovered path is accounted for",
+    "unsupported files are reported",
+    "no write occurred in source repository"
+  ],
+  "evidence_required": [
+    "inventory artifact",
+    "command transcript",
+    "exact source SHA"
+  ],
+  "risk": "R0",
+  "state": "GROUNDED"
+}
