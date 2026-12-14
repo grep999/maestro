@@ -163,3 +163,28 @@ explicitly with the exact command for manual rerun.
 - Build location defaults to `/home/m/src/maestro`.
 - `require_verified_checks` stays 0 (log_hash gate off) — deterministic gate runner is
   explicitly listed as Phase 1+ in PHASE0_HARDENING.md.
+
+---
+
+## Completion record (2026-12-14)
+
+- Phase 0: hashes in PROVENANCE.md; backup `/home/m/.maestro/backup/state-PRE.sql.bak`
+  sha256 `ec035f86cc525e3b1a82ad45a0b929c13b084a7347e840f8870ae2a72d953b2c`, integrity ok.
+- Phase 1: `ccf6f64` base v0.3.0 tree + engine sha `72a69642…`.
+- Phase 2: `f218973` sync=FULL, adapters/protocol.py, CLI flags, 16/16 tests, docs grounded
+  (README over-claims coding-start/run-checks/adapters subcommands — removed).
+- Phase 3: migration on copy: ALTER map applied, `*_cycle` backfilled, 9 duplicate open
+  assignments CANCELLED (2 legit PROPOSED kept), 4 indexes created, begin-momentum probe on
+  legacy GROUNDING row passed. `state-PRESWAP.sql.bak` taken; swap done.
+- Phase 4: `session_start.sh` no longer unzips anything — hard-fails if the checkout breaks.
+  Skills maestro-workflow / hive-maestro-playbook / ramshield-code-audit-protocol updated.
+- Phase 5: 16/16 unittest PASS, contracts 3/3 PASS, full-cycle smoke PASS (cycle 2,
+  progress 50 persisted), independence rejection PASS, assignment-survives-churn PASS,
+  duplicate-open-assignment rejected by partial UNIQUE index (CLI exit 2, named error),
+  live DB read-only sweep 7/7 workflows, synchronous=2, all 4 indexes live.
+- Phase 6: `671991d` index init fix; tag `v0.3.1`.
+- Legacy DB caveat: `builder_actor` NULL on pre-cutover rows — independence gate activates
+  for deliveries made after cutover only.
+
+Rollback (unused): `cp backup/state-PRE.sql.bak /home/m/.maestro/state.sqlite3`, restore
+session_start.sh from git history of the profile, PYTHONPATH back to /tmp/maestro-main.
