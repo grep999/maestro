@@ -79,6 +79,9 @@ def build_parser() -> argparse.ArgumentParser:
         x.add_argument("packet")
         x.add_argument("--revision", type=int, default=None, help="default: current revision read now")
         x.add_argument("--actor", default=default_actor)
+        if cmd == "deliver":
+            # attach GateRunner output so checks are present by construction
+            x.add_argument("--checks-from", default=None, help="JSON file from `run-checks`; merged into packet.checks")
 
     for cmd in ("begin-momentum", "submit-mastery", "unblock"):
         x = s.add_parser(cmd)
@@ -211,7 +214,10 @@ def main(argv=None) -> int:
             elif a.cmd == "begin-momentum":
                 out = e.begin_momentum(a.wid, a.revision, actor=a.actor)
             elif a.cmd == "deliver":
-                out = e.deliver(a.wid, a.revision, packet(a.packet), actor=a.actor)
+                pkt = packet(a.packet)
+                if getattr(a, "checks_from", None):
+                    pkt["checks"] = json.loads(Path(a.checks_from).read_text(encoding="utf-8"))
+                out = e.deliver(a.wid, a.revision, pkt, actor=a.actor)
             elif a.cmd == "submit-mastery":
                 out = e.submit_mastery(a.wid, a.revision, actor=a.actor)
             elif a.cmd == "review":

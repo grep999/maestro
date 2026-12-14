@@ -242,3 +242,18 @@ Also accepted as documented ceilings (not blockers):
   reviewer, not the engine, is the guard. `review` records all checks verbatim.
 
 Round 3 (final diff): qwenf SHIP, nemosuper SHIP, glm53flash FIX-FIRST (unwrapped `_file_sha256` OSError race). Wrapped; 32 tests green. Three rounds, 9 lane verdicts, 6 real fixes, 1 rebutted false claim.
+
+## Phase 9 — OBJECTIVES O1-O4 (2026-12-14)
+
+- O1 evidence body: GateRunner persists raw logs (`log_path`); engine proof is single-path
+  (file under DB `logs/` + sha256). Identity-string trust branch deleted. Tests:
+  `test_gate_runner_produces_verified_check` (rehashes persisted log),
+  `test_identity_strings_alone_are_not_proof`, `test_proof_outside_log_dir_rejected`.
+- O3 clerical: `--revision` optional (read-then-write, stale still fails closed);
+  `deliver --checks-from <run-checks output>` merges VERIFIED checks by construction.
+- O4 kills: orphan `_engine_src_*` + `engine.py.b64*` deleted; fake `e3b0c44…`
+  example hashes removed; lying durability test renamed to what it asserts.
+  REJECTED kill: `coding.py` worktree helpers — public API of a published package.
+- E2E proofs (each): start->ground->begin-momentum->run-checks->deliver(--checks-from)
+  ->submit->review PASS --require-verified, no `--revision` typed anywhere.
+- 32/32 unittest PASS. Version stays 0.3.3 (same release line as merged remote main).
