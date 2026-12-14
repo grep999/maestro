@@ -1,6 +1,7 @@
 """Persistent, project-agnostic Maestro workflow engine."""
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import uuid
@@ -48,6 +49,14 @@ def _now() -> str:
 
 def _dump(value) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
+
+
+def _file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def _require_non_empty_str(value, field: str) -> str:
@@ -552,11 +561,18 @@ class Maestro:
                             f"check '{c.get('name')}' has non-verified evidence class: {ev_cls}"
                         )
                     if enforce_verified:
+                        log_path = c.get("log_path")
+                        proof = (
+                            isinstance(log_path, str)
+                            and Path(log_path).is_file()
+                            and _file_sha256(Path(log_path)) == c.get("log_hash")
+                        )
                         if (
                             ev_cls != "VERIFIED"
                             or c.get("exit_code") != 0
                             or not isinstance(c.get("log_hash"), str)
                             or not c.get("log_hash").strip()
+                            or not proof
                         ):
                             raise WorkflowError(
                                 f"check '{c.get('name')}' lacks GateRunner VERIFIED proof (log_hash + exit_code=0)"
@@ -942,12 +958,14 @@ class Maestro:
                 "SELECT * FROM workflows WHERE id=?", (a["workflow_id"],)
             ).fetchone()
             p = json.loads(a["packet"])
-            if (
+            if status != "CANCELLED" and (
                 not w
                 or w["stage"] != a["stage"]
                 or w["cycle"] != p.get("cycle", w["cycle"])
                 or w["status"] != "ACTIVE"
             ):
+                # ponytail: CANCELLED always escapes — a stale RUNNING row must never
+                # wedge its (workflow, stage, role) slot in the partial unique index.
                 raise WorkflowError("stale assignment")
             if status == "RETURNED":
                 if not isinstance(result, dict):

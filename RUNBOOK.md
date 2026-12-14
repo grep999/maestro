@@ -207,3 +207,21 @@ session_start.sh from git history of the profile, PYTHONPATH back to /tmp/maestr
 - Docs: README gains Gate trust + Duplicate dispatch guarantee rows, auth explicitly
   delegated to 9router, architecture surface now matches reality.
 - Version: 0.3.2 (pyproject + `__init__` in sync).
+
+## Phase 8 — triple-model hive review (2026-12-14)
+
+Round 1: 62 KB source pack inlined to 3 independent lanes — deepseek (freepi),
+qwenf (freepi), nemosuper (openrouter, non-freepi). All three returned text.
+
+| Finding | Source | Verified | Action |
+|---|---|---|---|
+| Stale RUNNING assignment wedges its (workflow,stage,role) slot permanently | deepseek | REAL — status check covered CANCELLED too | `assignment_transition`: CANCELLED now always escapes stale check |
+| Gate-runner log filename collides within one second for same-named checks | deepseek | REAL | uuid8 suffix added |
+| `require_verified` accepts arbitrary `log_hash` string, no file/hash binding | deepseek + nemosuper (independent) | REAL | engine recomputes sha256 of `log_path` and requires match |
+| `add_work_item` INSERT supplies 10 values for 12 columns | qwenf | INVALID — 10 placeholders + 2 SQL literals = 12; 64 live work items disprove it | rebuttal in round-2 pack |
+| Legacy MASTERY row with empty momentum is unwedgable except cancel | deepseek | edge case; no such live row | documented; `cancel` remains the escape hatch |
+
+Round 1 verdicts: deepseek FIX-FIRST (wedge), nemosuper FIX-FIRST (evidence trust),
+qwenf FIX-FIRST (INVALID claim). Fixes landed in this commit; 30 tests (3 new regressions).
+
+Round 2: re-dispatch on the FINAL diff to fresh lanes; recorded below when complete.

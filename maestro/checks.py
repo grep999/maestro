@@ -33,7 +33,9 @@ def run_check(name: str, argv: list[str], cwd: str = ".", timeout: int = 300,
         raise ValueError(f"check {name!r}: argv must be a non-empty list of strings")
     logs = Path(log_dir)
     logs.mkdir(parents=True, exist_ok=True)
-    log = logs / f"{int(time.time())}-{name.replace('/', '_')[:60]}.log"
+    # ponytail: int(time.time()) collides within one second for same-named checks; uuid suffix cannot.
+    import uuid
+    log = logs / f"{int(time.time())}-{uuid.uuid4().hex[:8]}-{name.replace('/', '_')[:48]}.log"
     started = time.time()
     with log.open("wb") as fh:
         fh.write(f"$ {' '.join(argv)}\ncwd={cwd}\n\n".encode())
