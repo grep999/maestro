@@ -1,0 +1,113 @@
+{
+  "db": "/home/m/.maestro/state.sqlite3",
+  "workflows": [
+    {
+      "id": "27f772f6-56ab-4deb-b784-df652682bfe7",
+      "project_id": "ramshield-verify",
+      "title": "Verify RS-CUR-01..04 at 01c7fae1",
+      "stage": "MOMENTUM",
+      "status": "CANCELLED",
+      "cycle": 1,
+      "revision": 4,
+      "progress": 0,
+      "packets_set": [
+        "grounding",
+        "momentum"
+      ]
+    },
+    {
+      "id": "3a6351c1-2392-441b-8302-8cace115e21e",
+      "project_id": "infra-audit-2026-12-14",
+      "title": "RamShield infrastructure security audit",
+      "stage": "GROUNDING",
+      "status": "ACTIVE",
+      "cycle": 1,
+      "revision": 19,
+      "progress": 0,
+      "packets_set": [
+        "grounding"
+      ]
+    },
+    {
+      "id": "6cb222ea-c949-4a0b-8bf1-5e61ab68d891",
+      "project_id": "ramshield-548407fb-review",
+      "title": "Verify review of 548407fb",
+      "stage": "REPETITION",
+      "status": "COMPLETED",
+      "cycle": 1,
+      "revision": 21,
+      "progress": 100,
+      "packets_set": [
+        "grounding",
+        "momentum",
+        "mastery",
+        "repetition"
+      ]
+    },
+    {
+      "id": "81dd1b41-9b90-4b80-b45b-2c9d98928519",
+      "project_id": "ramshield-full-audit-2026-12-13",
+      "title": "Full codebase audit 1ef44ed7",
+      "stage": "GROUNDING",
+      "status": "ACTIVE",
+      "cycle": 1,
+      "revision": 64,
+      "progress": 0,
+      "packets_set": [
+        "grounding"
+      ]
+    },
+    {
+      "id": "828514ae-d980-46b0-a004-90f1b6131dcc",
+      "project_id": "ramshield-audit-addressing",
+      "title": "Address 76/100 whole-app audit F-01..F-06 + P2",
+      "stage": "GROUNDING",
+      "status": "ACTIVE",
+      "cycle": 13,
+      "revision": 140,
+      "progress": 98,
+      "packets_set": [
+        "grounding",
+        "momentum",
+        "mastery",
+        "repetition"
+      ]
+    },
+    {
+      "id": "8b56b84f-1541-4404-a83c-164d475abdd8",
+      "project_id": "ramshield-triple-audit",
+      "title": "Triple audit minimal approach 548407fb",
+      "stage": "REPETITION",
+      "status": "COMPLETED",
+      "cycle": 1,
+      "revision": 9,
+      "progress": 100,
+      "packets_set": [
+        "grounding",
+        "momentum",
+        "mastery",
+        "repetition"
+      ]
+    },
+    {
+      "id": "ba359787-78ee-45b1-8a28-f6ed636c195a",
+      "project_id": "promo-2026-12-13",
+      "title": "RamShield promo campaign 12h",
+      "stage": "GROUNDING",
+      "status": "ACTIVE",
+      "cycle": 1,
+      "revision": 25,
+      "progress": 0,
+      "packets_set": [
+        "grounding"
+      ]
+    }
+  ],
+  "counts": {
+    "workflows": 7,
+    "events": 300,
+    "work_items": 63,
+    "assignments": 11
+  },
+  "integrity": "ok"
+}

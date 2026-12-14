@@ -160,6 +160,18 @@ class Maestro:
                 if col not in cols:
                     db.execute(ddl)
 
+        # R2: performance + duplicate guard on open assignments. A legacy DB with duplicate
+        # open assignments fails here with IntegrityError — run migration/001_indexes_and_backfill.sql.
+        with self._db() as db:
+            db.executescript("""
+            CREATE INDEX IF NOT EXISTS idx_events_wf ON events(workflow_id, seq);
+            CREATE INDEX IF NOT EXISTS idx_work_items_wf ON work_items(workflow_id, status);
+            CREATE INDEX IF NOT EXISTS idx_assignments_wf ON assignments(workflow_id, status);
+            CREATE UNIQUE INDEX IF NOT EXISTS uq_assignments_open
+              ON assignments(workflow_id, stage, role)
+              WHERE status IN ('PROPOSED','ACCEPTED','RUNNING');
+            """)
+
     @contextmanager
     def _db(self, readonly: bool = False):
         db = sqlite3.connect(self.database, timeout=15)
@@ -885,10 +897,16 @@ class Maestro:
                 "expected_output": packet,
                 "permission_boundary": "least_privilege",
             }
-            db.execute(
-                "INSERT INTO assignments VALUES(?,?,?,?,?,'PROPOSED',?,?,?)",
-                (aid, wid, r["stage"], role, capability, _dump(dispatch), stamp, stamp),
-            )
+            try:
+                db.execute(
+                    "INSERT INTO assignments VALUES(?,?,?,?,?,'PROPOSED',?,?,?)",
+                    (aid, wid, r["stage"], role, capability, _dump(dispatch), stamp, stamp),
+                )
+            except sqlite3.IntegrityError:
+                # ponytail: partial unique index fires; keep it as the single duplicate guard.
+                raise WorkflowError(
+                    f"open {role} assignment already exists in {r['stage']} for this workflow"
+                ) from None
             self._event(
                 db,
                 wid,
