@@ -166,6 +166,8 @@ class Maestro:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA busy_timeout=15000")
+        # ponytail: NORMAL loses committed txns on OS crash; FULL costs one fsync/commit.
+        db.execute("PRAGMA synchronous=FULL")
         try:
             yield db
             if not readonly and db.in_transaction:

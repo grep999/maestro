@@ -56,9 +56,10 @@ class WorkflowTests(unittest.TestCase):
             self.e.learn(w["id"],w["revision"],dict(LEARN,progress=20))
     def test_stage_gate_and_dependencies(self):
         item=self.e.add_work_item(self.w["id"],0,"Ground research","verify sources","RESEARCHER",["source checked"])
+        self.assertEqual(item["workflow_revision"],0)  # work items no longer bump the workflow revision
         with self.assertRaises(WorkflowError):
             self.e.ground(self.w["id"],1,GROUND)
-        w=self.e.change_work_item(self.w["id"],item["id"],1,"IN_PROGRESS")
+        w=self.e.change_work_item(self.w["id"],item["id"],0,"IN_PROGRESS")
         w=self.e.change_work_item(self.w["id"],item["id"],w["workflow_revision"],"COMPLETED",["source:verified"])
         w=self.e.ground(self.w["id"],w["workflow_revision"],GROUND)
         self.assertEqual(w["stage"],"GROUNDING")
@@ -71,5 +72,74 @@ class WorkflowTests(unittest.TestCase):
         self.e.ground(self.w["id"],0,GROUND)
         with self.assertRaises(WorkflowError):
             self.e.begin_momentum(self.w["id"],0)
+
+class HardenedInvariants(unittest.TestCase):
+    """Regression tests for the Phase 0 review findings."""
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.e=Maestro(Path(self.tmp.name)/"state.sqlite3")
+        self.w=self.e.start("project-a","flow-a","deliver outcome")
+        self.w=self.e.ground(self.w["id"],0,GROUND)
+        self.w=self.e.begin_momentum(self.w["id"],self.w["revision"])
+    def tearDown(self): self.tmp.cleanup()
+    def test_pass_requires_required_checks(self):
+        w=self.e.deliver(self.w["id"],self.w["revision"],dict(MOMENTUM,checks=[]))
+        w=self.e.submit_mastery(w["id"],w["revision"])
+        with self.assertRaises(WorkflowError):
+            self.e.review(w["id"],w["revision"],"PASS",[],["evidence"])
+    def test_failed_required_check_blocks_pass(self):
+        checks=[{"name":"smoke","outcome":"failed"}]
+        w=self.e.deliver(self.w["id"],self.w["revision"],dict(MOMENTUM,checks=checks))
+        w=self.e.submit_mastery(w["id"],w["revision"])
+        with self.assertRaises(WorkflowError):
+            self.e.review(w["id"],w["revision"],"PASS",[],["evidence"])
+    def test_conditional_requires_findings(self):
+        w=self.e.deliver(self.w["id"],self.w["revision"],MOMENTUM)
+        w=self.e.submit_mastery(w["id"],w["revision"])
+        with self.assertRaises(WorkflowError):
+            self.e.review(w["id"],w["revision"],"CONDITIONAL",[],["evidence"])
+        w=self.e.review(w["id"],w["revision"],"CONDITIONAL",[{"finding":"minor"}],["evidence"])
+        self.assertEqual(w["stage"],"REPETITION")
+    def test_reviewer_cannot_equal_builder(self):
+        w=self.e.deliver(self.w["id"],self.w["revision"],MOMENTUM,actor="alice")
+        w=self.e.submit_mastery(w["id"],w["revision"])
+        with self.assertRaises(WorkflowError):
+            self.e.review(w["id"],w["revision"],"PASS",[],["evidence"],actor="ALICE")
+        w=self.e.review(w["id"],w["revision"],"PASS",[],["evidence"],actor="bob")
+        self.assertEqual(w["stage"],"REPETITION")
+    def test_assignment_survives_work_item_churn(self):
+        w=self.e.deliver(self.w["id"],self.w["revision"],MOMENTUM)
+        aid=self.e.assign(w["id"],"BUILDER","implementation",{"deliverable":"x"})
+        item=self.e.add_work_item(w["id"],w["revision"],"task","outcome","BUILDER",["done"])
+        self.assertEqual(self.e.assignment_transition(aid,"ACCEPTED")["status"],"ACCEPTED")
+    def test_stale_cycle_grounding_rejected(self):
+        w=self.e.deliver(self.w["id"],self.w["revision"],MOMENTUM)
+        w=self.e.submit_mastery(w["id"],w["revision"])
+        w=self.e.review(w["id"],w["revision"],"FAIL",[{"finding":"x"}],[])
+        w=self.e.deliver(w["id"],w["revision"],dict(MOMENTUM,candidate_ref="artifact:candidate-2"))
+        w=self.e.submit_mastery(w["id"],w["revision"])
+        w=self.e.review(w["id"],w["revision"],"PASS",[],["evidence"])
+        w=self.e.learn(w["id"],w["revision"],LEARN)  # cycle 2, GROUNDING
+        with self.assertRaises(WorkflowError):
+            self.e.begin_momentum(w["id"],w["revision"])  # cycle-1 grounding cannot carry into cycle 2
+    def test_candidate_not_overwritten_after_submit(self):
+        w=self.e.deliver(self.w["id"],self.w["revision"],MOMENTUM)
+        w=self.e.submit_mastery(w["id"],w["revision"])
+        with self.assertRaises(WorkflowError):
+            self.e.deliver(w["id"],w["revision"],dict(MOMENTUM,candidate_ref="artifact:sneaky"))
+    def test_completed_progress_is_explicit(self):
+        w=self.e.deliver(self.w["id"],self.w["revision"],MOMENTUM)
+        w=self.e.submit_mastery(w["id"],w["revision"])
+        w=self.e.review(w["id"],w["revision"],"PASS",[],["evidence"])
+        w=self.e.learn(w["id"],w["revision"],LEARN)  # progress 35, cycle 2
+        w=self.e.ground(w["id"],w["revision"],GROUND)
+        w=self.e.begin_momentum(w["id"],w["revision"])
+        w=self.e.deliver(w["id"],w["revision"],MOMENTUM)
+        w=self.e.submit_mastery(w["id"],w["revision"])
+        w=self.e.review(w["id"],w["revision"],"PASS",[],["evidence-2"])
+        with self.assertRaises(WorkflowError):
+            self.e.learn(w["id"],w["revision"],dict(LEARN,progress=35,objective_complete=True))  # not 100 -> rejected
+        w=self.e.learn(w["id"],w["revision"],dict(LEARN,progress=100,objective_complete=True))
+        self.assertEqual((w["status"],w["progress"]),("COMPLETED",100))
 
 if __name__=="__main__": unittest.main()
