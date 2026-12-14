@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 import uuid
 from contextlib import contextmanager
@@ -57,6 +58,18 @@ def _file_sha256(path: Path) -> str:
         for chunk in iter(lambda: fh.read(65536), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def _under_dir(path, parent: Path) -> bool:
+    """True when `path` is an existing file inside `parent`. OSError → False."""
+    if not isinstance(path, str):
+        return False
+    try:
+        resolved = Path(path).resolve()
+        base = str(parent.resolve())
+        return resolved.is_file() and os.path.commonpath([resolved, base]) == base
+    except (OSError, ValueError):
+        return False
 
 
 def _require_non_empty_str(value, field: str) -> str:
@@ -562,11 +575,8 @@ class Maestro:
                         )
                     if enforce_verified:
                         log_path = c.get("log_path")
-                        proof = (
-                            isinstance(log_path, str)
-                            and Path(log_path).is_file()
-                            and _file_sha256(Path(log_path)) == c.get("log_hash")
-                        )
+                        allowed = Path(self.database).resolve().parent / "logs"
+                        proof = _under_dir(log_path, allowed) and _file_sha256(Path(log_path)) == c.get("log_hash")
                         if (
                             ev_cls != "VERIFIED"
                             or c.get("exit_code") != 0
@@ -958,9 +968,10 @@ class Maestro:
                 "SELECT * FROM workflows WHERE id=?", (a["workflow_id"],)
             ).fetchone()
             p = json.loads(a["packet"])
+            if not w:
+                raise WorkflowError("stale assignment")  # never cancel against a missing workflow
             if status != "CANCELLED" and (
-                not w
-                or w["stage"] != a["stage"]
+                w["stage"] != a["stage"]
                 or w["cycle"] != p.get("cycle", w["cycle"])
                 or w["status"] != "ACTIVE"
             ):

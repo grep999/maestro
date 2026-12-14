@@ -225,3 +225,20 @@ Round 1 verdicts: deepseek FIX-FIRST (wedge), nemosuper FIX-FIRST (evidence trus
 qwenf FIX-FIRST (INVALID claim). Fixes landed in this commit; 30 tests (3 new regressions).
 
 Round 2: re-dispatch on the FINAL diff to fresh lanes; recorded below when complete.
+
+Round 2 (diff 3569fe1..dbe4d15): deepseek + savant FIX-FIRST, nemlight SHIP.
+Two lanes independently flagged: (a) CANCELLED escape also skipped the `not w`
+missing-workflow reject; (b) proof hash read could throw OSError instead of a
+WorkflowError. Both acted on. deepseek's "proof is self-forgeable" is accepted as a
+documented ceiling (see below); response: `log_path` restricted to the engine DB's
+`logs/` directory, hash read wrapped in OSError→False, missing-workflow reject restored.
+
+Also accepted as documented ceilings (not blockers):
+- `require_verified` proof cannot fully separate prover from verifier when one actor
+  controls both the check files and the packet; hard binding needs the gate runner as a
+  distinct principal or 9router-signed receipts. Tracked for Phase 1+.
+- Legacy MASTERY rows with empty momentum can only exit via `cancel`.
+- `required: false` on failing checks is reviewer-visible in the packet; the independent
+  reviewer, not the engine, is the guard. `review` records all checks verbatim.
+
+Round 3: clean pass on the final diff (see record below).

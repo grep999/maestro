@@ -29,7 +29,8 @@ class GateRunnerTests(unittest.TestCase):
     def test_engine_accepts_gate_runner_proof_with_require_verified(self):
         e=Maestro(Path(self.dir)/"s.sqlite3")
         w=e.start("p","t","o"); w=e.ground(w["id"],0,GROUND); w=e.begin_momentum(w["id"],w["revision"])
-        checks=run_checks([{"name":"unit","argv":["true"]}],log_dir=self.dir)
+        # logs must live under the DB's logs/ dir — the only path require_verified trusts
+        checks=run_checks([{"name":"unit","argv":["true"]}],log_dir=str(Path(self.dir)/"logs"))
         w=e.deliver(w["id"],w["revision"],{"candidate_ref":"artifact:c","outcome":"o","changed_artifacts":[],"checks":checks,"risks":[]})
         w=e.submit_mastery(w["id"],w["revision"])
         w=e.review(w["id"],w["revision"],"PASS",[],["gate:unit"],require_verified=True)
@@ -115,6 +116,18 @@ class HiveReviewFixTests(unittest.TestCase):
         w=self.e.submit_mastery(w["id"],w["revision"])
         with self.assertRaises(WorkflowError):
             self.e.review(w["id"],w["revision"],"PASS",[],["e"],require_verified=True)
+    def test_proof_outside_log_dir_rejected(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as outside:
+            p=Path(outside)/"forge.log"; p.write_text("forged")
+            h=__import__("hashlib").sha256(p.read_bytes()).hexdigest()
+            w=self.e.deliver(self.w["id"],self.w["revision"],{"candidate_ref":"artifact:c","outcome":"o","changed_artifacts":[],"checks":[{"name":"c","outcome":"passed","evidence_class":"VERIFIED","exit_code":0,"log_hash":h,"log_path":str(p)}],"risks":[]})
+            w=self.e.submit_mastery(w["id"],w["revision"])
+            with self.assertRaises(WorkflowError):
+                self.e.review(w["id"],w["revision"],"PASS",[],["e"],require_verified=True)
+    def test_cancel_rejects_unknown_workflow(self):
+        with self.assertRaises(WorkflowError):
+            self.e.assignment_transition("no-such-assignment","CANCELLED")
 
 if __name__=="__main__": unittest.main()
 
