@@ -34,52 +34,59 @@ python -m venv .venv && . .venv/bin/activate
 pip install -e .
 ```
 
-Python 3.10+, zero runtime dependencies. Default DB: `.maestro/state.sqlite3` (override with `--db` or `MAESTRO_DB`).
+Python 3.10+, zero runtime dependencies. Default DB: `.maestro/state.sqlite3`.
 
-## Lifecycle commands
+## Coding out of the box
 
 ```bash
-maestro start my-app "Add /health" "Expose /health with unit tests"
-maestro ground <ID> examples/grounding.example.json --revision 0
-maestro begin-momentum <ID> --revision <N>
-maestro deliver <ID> examples/momentum.example.json --revision <N>
+# Ground a workflow in the current git repo
+maestro coding-start my-app "Add /health" "Expose /health with unit tests" --risk R1
+
+# Move to delivery and seed standard work items
+maestro begin-momentum <WORKFLOW_ID> --revision <N>
+maestro coding-seed-work <WORKFLOW_ID> --revision <N>
+
+# List agent adapters / probe health
+maestro adapters
+maestro adapter-health --name echo
+
+# Run deterministic gates (VERIFIED evidence with log hashes)
+maestro run-checks --workspace . --preset python
+
+# Full lifecycle still works via explicit packets
+maestro ground <ID> examples/coding/grounding.feature.json --revision 0
+maestro deliver <ID> examples/coding/momentum.feature.json --revision <N>
 maestro submit-mastery <ID> --revision <N>
 maestro review <ID> PASS --revision <N> --evidence '["review:ok"]' --actor reviewer-bot
-maestro learn <ID> examples/repetition.example.json --revision <N>
+maestro learn <ID> examples/coding/repetition.feature.json --revision <N>
 ```
 
-Every write takes the current `--revision` from `show <ID>`. `--actor` is optional and
-defaults per command; the reviewer actor must differ from the delivering actor.
+See [docs/coding/OUT_OF_THE_BOX.md](docs/coding/OUT_OF_THE_BOX.md) for the full path.
 
-## Core guarantees (v0.3.1)
+## Core guarantees (v0.3.0)
 
 | Guarantee | Enforcement |
 |-----------|-------------|
 | Cycle isolation | Packets tagged by cycle; cleared on cycle advance |
 | Reviewer independence | `review` rejects when actor equals builder |
-| Candidate binding | Review must match submitted `candidate_ref`; a submitted candidate cannot be overwritten |
+| Candidate binding | Review must match submitted `candidate_ref` |
 | Assignment stability | Work-item churn does not invalidate running assignments |
 | Append-only audit | SQL triggers block update/delete on events |
-| Optimistic concurrency | Stale revisions rejected; stage gates run inside the write transaction |
-| Durability | WAL + `synchronous=FULL` |
-| Gate trust | `maestro run-checks` executes commands and emits `evidence_class: VERIFIED` + `exit_code` + `log_hash`; `review --require-verified` rejects anything less |
-| Duplicate dispatch | Partial UNIQUE index allows one open assignment per (workflow, stage, role) |
+| Optimistic concurrency | Stale revisions rejected |
+| Gate trust | `GateRunner` produces `VERIFIED` checks with exit code + log hash |
 
 ## Architecture surface
 
 ```text
 maestro/
-  engine.py          # durable state machine (SQLite, stdlib only)
-  cli.py             # argparse shim over the engine
-  checks.py          # deterministic gate runner (argv, log hash, exit code)
+  engine.py          # durable state machine (SQLite)
+  coding.py          # git identity, worktree helpers, packet builders, presets
+  checks.py          # deterministic gate runner
   adapters/
-    protocol.py      # AgentAdapter contract + Registry
-    subprocess_adapter.py  # runs any local CLI agent, logs + hashes output
+    protocol.py      # AgentAdapter contract
+    subprocess_adapter.py
+  cli.py
 ```
-
-Identity/auth is deliberately out of scope: actors are strings supplied by the dispatch
-layer (9router). Not shipped, listed in `docs/IMPLEMENTATION_ROADMAP.md`: coding helpers,
-sandboxed adapters, SSO identity, service layer.
 
 ## Adapter protocol (agent-agnostic)
 

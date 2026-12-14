@@ -1,127 +1,111 @@
-"""Minimal agent adapter protocol for Maestro.
-
-Stdlib only (abc + dataclasses). ponytail: single-file protocol; add registry
-discovery, MCP/ACP subprocess transport when a second adapter lands.
-"""
+"""Agent adapter protocol and registry for Maestro."""
 from __future__ import annotations
 
-import abc
 from dataclasses import dataclass, field
-from enum import Enum, auto
-from typing import Any
+from enum import Enum
+from typing import Callable, Iterator, Protocol, runtime_checkable
 
 
-class EventKind(Enum):
-    TOOL_CALL = auto()
-    TOKENS = auto()
-    FILE_CHANGE = auto()
-    QUESTION = auto()
-    COMPLETION = auto()
-    ERROR = auto()
+class AdapterError(Exception):
+    pass
+
+
+class EventKind(str, Enum):
+    STARTED = "started"
+    TOOL_CALL = "tool_call"
+    FILE_CHANGED = "file_changed"
+    MESSAGE = "message"
+    QUESTION = "question"
+    CHECK = "check"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
 
 
 @dataclass(frozen=True)
 class AdapterCapability:
-    """Declares what an adapter can do and prerequisites."""
     name: str
-    version: str
-    tools: list[str]  # e.g. ["execute", "read_file", "write_file"]
-    sandboxed: bool = True
-    requires_credentials: bool = False
+    roles: tuple[str, ...]
+    model_identity: str
+    supports_streaming: bool = True
+    supports_cancel: bool = True
+    isolation: str = "worktree"
 
 
-@dataclass
-class AgentEvent:
-    kind: EventKind
-    timestamp: str
-    payload: dict[str, Any] | None = None
-    workflow_id: str | None = None
-    assignment_id: str | None = None
-
-
-@dataclass
-class AgentResult:
-    status: str  # "SUCCESS" | "FAILURE" | "TIMEOUT" | "INTERRUPTED"
-    summary: str
-    evidence: list[str]
-    exit_code: int | None = None
-    log_hash: str | None = None
-
-
-@dataclass
+@dataclass(frozen=True)
 class AssignmentPacket:
-    """Normalized dispatch packet from Maestro → adapter."""
+    run_id: str
     workflow_id: str
-    project_id: str
-    stage: str
-    cycle: int
-    workflow_revision: int
     role: str
     capability: str
-    expected_output: dict[str, Any]
-    permission_boundary: str = "least_privilege"
+    workspace: str
+    instructions: str
+    expected_output: dict = field(default_factory=dict)
     timeout_seconds: int = 300
-    assignment_id: str | None = None
+    env_allowlist: tuple[str, ...] = ()
 
 
-@dataclass
-class AdapterError(Exception):
-    """Raised by an adapter on unrecoverable failure."""
-    code: str
+@dataclass(frozen=True)
+class AgentEvent:
+    kind: EventKind
     message: str
-    recoverable: bool = False
+    timestamp: str
+    data: dict = field(default_factory=dict)
 
 
-class AgentAdapter(abc.ABC):
-    """Base class for concrete agent adapters (Claude Code, Codex, OpenCode, etc.).
+@dataclass(frozen=True)
+class AgentResult:
+    run_id: str
+    status: str
+    summary: str
+    evidence: list[str] = field(default_factory=list)
+    candidate_sha: str | None = None
+    changed_paths: list[str] = field(default_factory=list)
+    checks: list[dict] = field(default_factory=list)
+    model_identity: str = ""
+    exit_code: int | None = None
 
-    Subclass implements `discover_capabilities`, `launch`, `poll_result`,
-    `cancel`, and optional `stream_events`.
-    """
 
-    @classmethod
-    @abc.abstractmethod
-    def capabilities(cls) -> AdapterCapability: ...
+@runtime_checkable
+class AgentAdapter(Protocol):
+    def capabilities(self) -> AdapterCapability: ...
 
-    @abc.abstractmethod
-    def launch(self, assignment: AssignmentPacket) -> str:
-        """Return task ID / PID for polling/cancellation."""
-        ...
+    def start(self, packet: AssignmentPacket) -> str: ...
 
-    @abc.abstractmethod
-    def poll_result(self, task_id: str, timeout: float | None = None) -> AgentResult: ...
+    def stream(self, run_id: str) -> Iterator[AgentEvent]: ...
 
-    @abc.abstractmethod
-    def cancel(self, task_id: str) -> bool: ...
+    def result(self, run_id: str) -> AgentResult: ...
 
-    def stream_events(self, task_id: str):
-        """Yield AgentEvent(s). Override for streaming transports."""
-        return iter(())
+    def cancel(self, run_id: str) -> None: ...
 
 
 class Registry:
-    """Registry mapping adapter names to constructor callables."""
+    def __init__(self):
+        self._factories: dict[str, Callable[[], AgentAdapter]] = {}
 
-    _adapters: dict[str, type[AgentAdapter]] = {}
+    def register(self, name: str, factory: Callable[[], AgentAdapter]) -> None:
+        if not isinstance(name, str) or not name.strip():
+            raise AdapterError("adapter name must be non-empty")
+        self._factories[name.strip()] = factory
 
-    @classmethod
-    def register(cls, name: str, adapter_cls: type[AgentAdapter]) -> None:
-        cls._adapters[name] = adapter_cls
+    def get(self, name: str) -> AgentAdapter:
+        if name not in self._factories:
+            raise AdapterError(f"unknown adapter: {name}")
+        return self._factories[name]()
 
-    @classmethod
-    def get(cls, name: str) -> type[AgentAdapter]:
-        return cls._adapters[name]
+    def names(self) -> list[str]:
+        return sorted(self._factories)
 
-    @classmethod
-    def list(cls) -> list[str]:
-        return sorted(cls._adapters)
+    def list_capabilities(self) -> dict[str, AdapterCapability]:
+        return {name: self.get(name).capabilities() for name in self.names()}
 
 
-def register_adapter(name: str, adapter_cls: type[AgentAdapter]) -> type[AgentAdapter]:
-    """Decorator: register a subclass into the global registry."""
-    Registry.register(name, adapter_cls)
-    return adapter_cls
+_REGISTRY = Registry()
 
 
 def get_registry() -> Registry:
-    return Registry
+    return _REGISTRY
+
+
+def register_adapter(name: str, factory: Callable[[], AgentAdapter]) -> None:
+    _REGISTRY.register(name, factory)

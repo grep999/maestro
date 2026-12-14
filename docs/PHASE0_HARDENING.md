@@ -27,24 +27,12 @@ Applied after a full source review that confirmed several state-machine invarian
 
 ## Remaining (Phase 1+)
 
-- Real agent adapters and sandboxed execution (`adapters/protocol.py` defines the contract only).
+- Real agent adapter protocol and sandboxed execution.
 - Deterministic gate runner (agents must not self-report check outcomes).
 - Authenticated identities for actors (SSO) so independence is identity-based, not free-text.
 - JSON Schema validation wired into the engine and `validate_contracts.py`.
 - Service layer, multi-tenancy, OTel, cost budgets.
 
-## v0.3.1 deployment additions
-
-- `PRAGMA synchronous=FULL` on every connection (committed transitions survive OS crash).
-- Indexes on `events`, `work_items`, `assignments`; partial unique index prevents duplicate
-  open assignments per (workflow, stage, role).
-- CLI `--actor` on every write, `review --candidate-ref`, `review --require-verified`,
-  `MAESTRO_DB` env default.
-- `require_verified_checks` defaults to 0; a check carrying a non-`VERIFIED`
-  `evidence_class` still blocks PASS.
-
 ## Test coverage
 
-16 unit tests: lifecycle, stage gates, dependencies, stale revisions, progress monotonicity,
-cycle-packet hygiene, reviewer independence, candidate binding, assignment isolation under
-work-item churn, required-check gating, CONDITIONAL findings.
+15 unit tests, including dedicated cases for cycle-packet hygiene, reviewer independence, candidate binding, and assignment isolation under work-item churn.

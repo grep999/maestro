@@ -6,7 +6,7 @@ Every flow uses the same four-stage lifecycle:
 |---|---|---|
 | GROUNDING | Establish reality, context, sources, constraints and choose the next coherent increment | Grounding Packet accepted; all Grounding work items complete |
 | MOMENTUM | Coordinate execution, building and integration | Candidate and Momentum Packet recorded; all Momentum work items complete |
-| MASTERY | Independently challenge the exact candidate | PASS requires ≥1 required check + evidence; CONDITIONAL requires findings + evidence; FAIL returns to Momentum; BLOCKED pauses |
+| MASTERY | Independently challenge the exact candidate | PASS or CONDITIONAL with evidence; FAIL returns to Momentum; BLOCKED pauses |
 | REPETITION | Compare intent and outcome, learn and update durable state | Evidence-backed learning packet; complete objective or increment cycle and return to Grounding |
 
 Choosing belongs to Grounding. Building and integration belong to Momentum. Challenge belongs to Mastery. Learning belongs to Repetition. These are not separate workflows.

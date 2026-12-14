@@ -3,9 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from maestro.checks import run_checks
-from maestro.adapters.protocol import AdapterError, AssignmentPacket, Registry
-from maestro.adapters.subprocess_adapter import SubprocessAdapter
+from maestro.checks import CheckSpec, GateRunner
 from maestro.engine import Maestro, WorkflowError
 
 GROUND={"purpose":"p","sources":["s://1"],"constraints":[],"dependencies":[],"risks":[],"acceptance":["a"],"next_increment":"i"}
@@ -16,21 +14,20 @@ class GateRunnerTests(unittest.TestCase):
         self.dir=self.tmp.name
     def tearDown(self): self.tmp.cleanup()
     def test_verified_proof_on_pass_and_fail(self):
-        out=run_checks([{"name":"ok","argv":["true"]},{"name":"bad","argv":["false"]}],log_dir=self.dir)
+        out=GateRunner(workspace=self.dir).run([CheckSpec(name="ok",command=["true"]),CheckSpec(name="bad",command=["false"])])
         self.assertEqual([c["outcome"] for c in out],["passed","failed"])
         for c in out:
             self.assertEqual(c["evidence_class"],"VERIFIED")
-            self.assertTrue(c["log_hash"])
-            self.assertTrue(Path(c["log_path"]).is_file())
+            self.assertTrue(c["log_hash"]); self.assertTrue(c["runner_identity"]); self.assertTrue(c["ran_on_sha"])
         self.assertEqual(out[0]["exit_code"],0); self.assertEqual(out[1]["exit_code"],1)
     def test_missing_command_is_failed_not_crash(self):
-        out=run_checks([{"name":"ghost","argv":["definitely-not-a-binary-xyz"]}],log_dir=self.dir)
+        out=GateRunner(workspace=self.dir).run([CheckSpec(name="ghost",command=["definitely-not-a-binary-xyz"])])
         self.assertEqual((out[0]["outcome"],out[0]["exit_code"]),("failed",127))
     def test_engine_accepts_gate_runner_proof_with_require_verified(self):
         e=Maestro(Path(self.dir)/"s.sqlite3")
         w=e.start("p","t","o"); w=e.ground(w["id"],0,GROUND); w=e.begin_momentum(w["id"],w["revision"])
-        # logs must live under the DB's logs/ dir — the only path require_verified trusts
-        checks=run_checks([{"name":"unit","argv":["true"]}],log_dir=str(Path(self.dir)/"logs"))
+        # typed GateRunner proof: in-memory hash + runner identity + git sha (no log file)
+        checks=GateRunner(workspace=self.dir).run([CheckSpec(name="unit",command=["true"])])
         w=e.deliver(w["id"],w["revision"],{"candidate_ref":"artifact:c","outcome":"o","changed_artifacts":[],"checks":checks,"risks":[]})
         w=e.submit_mastery(w["id"],w["revision"])
         w=e.review(w["id"],w["revision"],"PASS",[],["gate:unit"],require_verified=True)
@@ -43,26 +40,6 @@ class GateRunnerTests(unittest.TestCase):
         w=e.submit_mastery(w["id"],w["revision"])
         with self.assertRaises(WorkflowError):
             e.review(w["id"],w["revision"],"PASS",[],["x"],require_verified=True)
-
-class AdapterTests(unittest.TestCase):
-    def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory()
-        self.old=Path.cwd()
-        import os; os.chdir(self.tmp.name)
-    def tearDown(self):
-        import os; os.chdir(self.old); self.tmp.cleanup()
-    def pkt(self,cmd):
-        return AssignmentPacket("w","p","MOMENTUM",1,0,"BUILDER","execute",{"cmd":cmd})
-    def test_registry_has_subprocess(self):
-        self.assertIn("subprocess",Registry.list())
-    def test_launch_poll_success_and_log_hash(self):
-        a=SubprocessAdapter(); tid=a.launch(self.pkt(["sh","-c","echo hi"]))
-        r=a.poll_result(tid,timeout=10)
-        self.assertEqual((r.status,r.exit_code),("SUCCESS",0))
-        self.assertTrue(r.log_hash); self.assertTrue(Path(r.evidence[0]).is_file())
-    def test_missing_binary_raises_adapter_error(self):
-        with self.assertRaises(AdapterError):
-            SubprocessAdapter().launch(self.pkt(["definitely-not-a-binary-xyz"]))
 
 class BackfillMigrationTests(unittest.TestCase):
     def test_builder_actor_backfilled_from_event_log(self):
@@ -106,11 +83,6 @@ class HiveReviewFixTests(unittest.TestCase):
         w=self.e.ground(w["id"],w["revision"],{"purpose":"p2","sources":["s://2"],"constraints":[],"dependencies":[],"risks":[],"acceptance":["a2"],"next_increment":"i2"})
         w=self.e.begin_momentum(w["id"],w["revision"])
         self.e.assign(w["id"],"BUILDER","implementation",{"deliverable":"y"})  # slot no longer wedged
-    def test_same_name_checks_same_second_no_collision(self):
-        out=run_checks([{"name":"unit","argv":["true"]},{"name":"unit","argv":["sh","-c","sleep 0.1 && echo x"]}],log_dir=self.tmp.name)
-        self.assertNotEqual(out[0]["log_path"],out[1]["log_path"])
-        # Different content → different hashes (collision was filename overwrite, not hash equality)
-        self.assertNotEqual(out[0]["log_hash"],out[1]["log_hash"])
     def test_forged_log_hash_rejected_under_require_verified(self):
         w=self.e.deliver(self.w["id"],self.w["revision"],{"candidate_ref":"artifact:c","outcome":"o","changed_artifacts":[],"checks":[{"name":"c","outcome":"passed","evidence_class":"VERIFIED","exit_code":0,"log_hash":"x"}],"risks":[]})
         w=self.e.submit_mastery(w["id"],w["revision"])

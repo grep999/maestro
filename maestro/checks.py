@@ -1,85 +1,161 @@
-"""Deterministic gate runner: produce VERIFIED check records the engine can trust.
-
-Why: agents must not self-report `{"outcome":"passed"}`. The engine's PASS gate
-rejects checks whose `evidence_class` is not VERIFIED, and (with
-require_verified_checks=1) demands exit_code==0 plus a log hash. This module is
-the thing that produces those fields.
-
-Skills: stdlib only, argv (no shell), every run leaves a log file on disk.
-"""
+"""Deterministic verification gate runner producing VERIFIED check evidence."""
 from __future__ import annotations
 
 import hashlib
-import json
+import shlex
+import socket
 import subprocess
+import sys
 import time
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
-OUTCOMES = ("passed", "failed", "skipped", "not_run")
+
+@dataclass(frozen=True)
+class CheckSpec:
+    name: str
+    command: list[str] | str
+    required: bool = True
+    category: str = "test"
+    timeout: int = 120
 
 
-def _sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(65536), b""):
-            h.update(chunk)
-    return h.hexdigest()
+@dataclass(frozen=True)
+class CheckResult:
+    name: str
+    outcome: str
+    required: bool
+    command: str
+    exit_code: int
+    log_hash: str
+    evidence_class: str
+    runner_identity: str
+    ran_on_sha: str
+    category: str
+    duration_ms: int
+
+    def to_dict(self) -> dict:
+        return asdict(self)
 
 
-def run_check(name: str, argv: list[str], cwd: str = ".", timeout: int = 300,
-              log_dir: str = ".maestro/logs") -> dict:
-    """Execute one command; return a check record with VERIFIED proof or a failure."""
-    if not (isinstance(argv, list) and argv and all(isinstance(a, str) for a in argv)):
-        raise ValueError(f"check {name!r}: argv must be a non-empty list of strings")
-    logs = Path(log_dir)
-    logs.mkdir(parents=True, exist_ok=True)
-    # ponytail: int(time.time()) collides within one second for same-named checks; uuid suffix cannot.
-    import uuid
-    log = logs / f"{int(time.time())}-{uuid.uuid4().hex[:8]}-{name.replace('/', '_')[:48]}.log"
-    started = time.time()
-    with log.open("wb") as fh:
-        fh.write(f"$ {' '.join(argv)}\ncwd={cwd}\n\n".encode())
+def _python_presets() -> list[CheckSpec]:
+    return [
+        CheckSpec(
+            name="compileall",
+            command=[sys.executable, "-m", "compileall", "-q", "."],
+            required=True,
+            category="lint",
+        ),
+        CheckSpec(
+            name="unit-tests",
+            command=[sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
+            required=True,
+            category="test",
+        ),
+    ]
+
+
+PRESET_FACTORIES = {
+    "python": _python_presets,
+    "smoke": lambda: [
+        CheckSpec(
+            name="compileall",
+            command=[sys.executable, "-m", "compileall", "-q", "."],
+            required=True,
+            category="lint",
+        )
+    ],
+}
+
+
+def _git_sha(workspace: Path) -> str:
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=workspace,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        sha = proc.stdout.strip()
+        if proc.returncode == 0 and len(sha) == 40:
+            return sha
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return "0" * 40
+
+
+class GateRunner:
+    """Executes deterministic commands without shell=True and hashes full logs."""
+
+    def __init__(
+        self,
+        workspace: str | Path = ".",
+        runner_identity: str | None = None,
+        timeout: int = 120,
+    ):
+        self.workspace = Path(workspace).resolve()
+        if not self.workspace.is_dir():
+            raise ValueError(f"workspace directory does not exist: {self.workspace}")
+        self.runner_identity = runner_identity or f"gate-runner@{socket.gethostname()}"
+        self.default_timeout = timeout
+
+    def run_spec(self, spec: CheckSpec) -> CheckResult:
+        cmd_list = (
+            shlex.split(spec.command)
+            if isinstance(spec.command, str)
+            else list(spec.command)
+        )
+        if not cmd_list:
+            raise ValueError(f"empty command for check '{spec.name}'")
+        cmd_str = shlex.join(cmd_list)
+        sha = _git_sha(self.workspace)
+        started = time.monotonic()
+        timeout = spec.timeout or self.default_timeout
         try:
-            proc = subprocess.run(argv, cwd=cwd, stdout=fh, stderr=subprocess.STDOUT,
-                                  timeout=timeout, check=False)
+            proc = subprocess.run(
+                cmd_list,
+                cwd=self.workspace,
+                capture_output=True,
+                timeout=timeout,
+                check=False,
+                shell=False,
+            )
+            raw_log = proc.stdout + proc.stderr
             exit_code = proc.returncode
-        except FileNotFoundError:
-            fh.write(b"\n[gate-runner] command not found\n")
+            outcome = "passed" if exit_code == 0 else "failed"
+        except subprocess.TimeoutExpired as exc:
+            raw_log = (exc.stdout or b"") + (exc.stderr or b"") + b"\nTIMEOUT\n"
+            exit_code = -1
+            outcome = "failed"
+        except OSError as exc:
+            raw_log = f"OS error executing command: {exc}\n".encode("utf-8")
             exit_code = 127
-        except subprocess.TimeoutExpired:
-            fh.write(f"\n[gate-runner] timeout after {timeout}s\n".encode())
-            exit_code = None
-    return {
-        "name": name,
-        "outcome": "passed" if exit_code == 0 else "failed",
-        "exit_code": exit_code,
-        "log_hash": _sha256(log),
-        "log_path": str(log),
-        "duration_s": round(time.time() - started, 3),
-        "evidence_class": "VERIFIED",
-    }
+            outcome = "failed"
 
+        elapsed_ms = int((time.monotonic() - started) * 1000)
+        log_hash = hashlib.sha256(raw_log).hexdigest()
+        return CheckResult(
+            name=spec.name,
+            outcome=outcome,
+            required=spec.required,
+            command=cmd_str,
+            exit_code=exit_code,
+            log_hash=log_hash,
+            evidence_class="VERIFIED",
+            runner_identity=self.runner_identity,
+            ran_on_sha=sha,
+            category=spec.category,
+            duration_ms=elapsed_ms,
+        )
 
-def run_checks(specs, cwd: str = ".", log_dir: str = ".maestro/logs") -> list[dict]:
-    """Run a list of {"name", "argv"?, "cmd"?, "cwd"?, "timeout"?} specs.
+    def run(self, specs: list[CheckSpec]) -> list[dict]:
+        return [self.run_spec(spec).to_dict() for spec in specs]
 
-    `cmd` is accepted as an alias for `argv` for readability in packet files.
-    """
-    if not isinstance(specs, list) or not specs:
-        raise ValueError("checks spec must be a non-empty list")
-    out = []
-    for spec in specs:
-        if not isinstance(spec, dict) or not spec.get("name"):
-            raise ValueError("each check needs a name")
-        argv = spec.get("argv") or spec.get("cmd")
-        out.append(run_check(spec["name"], argv, cwd=spec.get("cwd", cwd),
-                             timeout=int(spec.get("timeout", 300)), log_dir=log_dir))
-    return out
-
-
-if __name__ == "__main__":
-    # ponytail: self-check, no framework; replace with tests/test_checks.py as it grows.
-    r = run_checks([{"name": "ok", "argv": ["true"]}, {"name": "no", "argv": ["false"]}], log_dir="/tmp/gatelogs")
-    assert [c["outcome"] for c in r] == ["passed", "failed"], r
-    assert all(c["evidence_class"] == "VERIFIED" and c["log_hash"] for c in r), r
-    print(json.dumps(r, indent=2))
+    def run_preset(self, preset: str) -> list[dict]:
+        if preset not in PRESET_FACTORIES:
+            raise ValueError(
+                f"unknown preset '{preset}'; available: {', '.join(sorted(PRESET_FACTORIES))}"
+            )
+        return self.run(PRESET_FACTORIES[preset]())

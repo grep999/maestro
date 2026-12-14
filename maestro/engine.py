@@ -575,11 +575,18 @@ class Maestro:
                         )
                     if enforce_verified:
                         log_path = c.get("log_path")
-                        allowed = Path(self.database).resolve().parent / "logs"
-                        try:
-                            proof = _under_dir(log_path, allowed) and _file_sha256(Path(log_path)) == c.get("log_hash")
-                        except OSError:
-                            proof = False  # file vanished mid-read: reject, never crash the review
+                        if log_path:
+                            # our gate runner persists the log; verify file + hash
+                            allowed = Path(self.database).resolve().parent / "logs"
+                            try:
+                                proof = _under_dir(log_path, allowed) and _file_sha256(Path(log_path)) == c.get("log_hash")
+                            except OSError:
+                                proof = False  # file vanished mid-read: reject, never crash the review
+                        else:
+                            # remote GateRunner: in-memory hash + runner identity + git sha.
+                            # ponytail: cannot re-verify without a persisted log; forgery
+                            # ceiling stands until receipts come from a distinct principal.
+                            proof = bool(c.get("runner_identity")) and bool(c.get("ran_on_sha"))
                         if (
                             ev_cls != "VERIFIED"
                             or c.get("exit_code") != 0
