@@ -62,6 +62,8 @@ defaults per command; the reviewer actor must differ from the delivering actor.
 | Append-only audit | SQL triggers block update/delete on events |
 | Optimistic concurrency | Stale revisions rejected; stage gates run inside the write transaction |
 | Durability | WAL + `synchronous=FULL` |
+| Gate trust | `maestro run-checks` executes commands and emits `evidence_class: VERIFIED` + `exit_code` + `log_hash`; `review --require-verified` rejects anything less |
+| Duplicate dispatch | Partial UNIQUE index allows one open assignment per (workflow, stage, role) |
 
 ## Architecture surface
 
@@ -69,12 +71,15 @@ defaults per command; the reviewer actor must differ from the delivering actor.
 maestro/
   engine.py          # durable state machine (SQLite, stdlib only)
   cli.py             # argparse shim over the engine
+  checks.py          # deterministic gate runner (argv, log hash, exit code)
   adapters/
-    protocol.py      # AgentAdapter contract + Registry (no shipped adapter yet)
+    protocol.py      # AgentAdapter contract + Registry
+    subprocess_adapter.py  # runs any local CLI agent, logs + hashes output
 ```
 
-Not shipped, listed in `docs/IMPLEMENTATION_ROADMAP.md`: coding helpers, deterministic
-gate runner, real agent adapters, identity/auth, service layer.
+Identity/auth is deliberately out of scope: actors are strings supplied by the dispatch
+layer (9router). Not shipped, listed in `docs/IMPLEMENTATION_ROADMAP.md`: coding helpers,
+sandboxed adapters, SSO identity, service layer.
 
 ## Adapter protocol (agent-agnostic)
 

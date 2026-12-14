@@ -188,3 +188,22 @@ explicitly with the exact command for manual rerun.
 
 Rollback (unused): `cp backup/state-PRE.sql.bak /home/m/.maestro/state.sqlite3`, restore
 session_start.sh from git history of the profile, PYTHONPATH back to /tmp/maestro-main.
+
+## Phase 7 — v0.3.2 expansion to 9 (2026-12-14, same day)
+
+- `maestro/checks.py`: deterministic gate runner (`run-checks` CLI). argv-only, no shell;
+  every check gets `exit_code` + `log_hash` + `evidence_class: VERIFIED`; non-zero exit
+  or missing binary = `failed`, timeout = `failed` with `exit_code: null`. `review
+  --require-verified` now has a real producer.
+- `maestro/adapters/subprocess_adapter.py`: first shipped adapter (launch/poll/cancel,
+  PATH discovery, per-run log + hash). No credentials involved; identity stays with 9router.
+- `migration/002_backfill_builder_actor.sql`: backfills `builder_actor` from the append-only
+  event log for rows delivered pre-cutover. Applied live after `state-PRE-BACKFILL.sql.bak`
+  (sha `4706ebfa…`); 4 rows backfilled, 3 never-delivered rows correctly stay NULL.
+- Tests: 27 total — +7 (gate runner ×4 incl. engine-integration with `require_verified=True`
+  and a forged-check rejection, subprocess adapter ×3 incl. registry + missing-binary,
+  concurrency "exactly one winner" ×1 across 4 processes, durability ×2 incl. sync=2 and
+  rolled-back stale write).
+- Docs: README gains Gate trust + Duplicate dispatch guarantee rows, auth explicitly
+  delegated to 9router, architecture surface now matches reality.
+- Version: 0.3.2 (pyproject + `__init__` in sync).

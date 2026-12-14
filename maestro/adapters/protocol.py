@@ -61,6 +61,7 @@ class AssignmentPacket:
     expected_output: dict[str, Any]
     permission_boundary: str = "least_privilege"
     timeout_seconds: int = 300
+    assignment_id: str | None = None
 
 
 @dataclass

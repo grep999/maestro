@@ -1,6 +1,9 @@
 import argparse, json, os, sys
 from pathlib import Path
 from .engine import Maestro, WorkflowError
+from .checks import run_checks
+from .adapters.subprocess_adapter import SubprocessAdapter  # noqa: F401 — self-registers
+from .adapters.protocol import Registry
 
 
 def packet(value):
@@ -12,6 +15,19 @@ def packet(value):
     obj = json.loads(raw)
     if not isinstance(obj, dict):
         raise WorkflowError("packet must be a JSON object")
+    return obj
+
+
+def check_specs(value):
+    """JSON list of checks, from a file path or inline string."""
+    p = Path(value)
+    try:
+        raw = p.read_text(encoding="utf-8") if p.is_file() else value
+    except OSError:
+        raw = value
+    obj = json.loads(raw)
+    if not isinstance(obj, list) or not obj:
+        raise WorkflowError("check spec must be a non-empty JSON list")
     return obj
 
 
@@ -52,10 +68,20 @@ def main(argv=None):
     x = s.add_parser("assignment"); x.add_argument("aid"); x.add_argument("status", choices=["ACCEPTED", "RUNNING", "RETURNED", "CANCELLED"]); x.add_argument("--result"); x.add_argument("--actor")
     x = s.add_parser("assignments"); x.add_argument("wid")
     x = s.add_parser("events"); x.add_argument("wid")
+    x = s.add_parser("run-checks"); x.add_argument("spec"); x.add_argument("--log-dir", default=".maestro/logs"); x.add_argument("--cwd", default=".")
+    s.add_parser("adapters")
 
-    a = p.parse_args(argv); e = Maestro(a.db)
-    kw = {"actor": a.actor} if getattr(a, "actor", None) else {}
+    a = p.parse_args(argv)
     try:
+        if a.cmd == "run-checks":
+            print(json.dumps(run_checks(check_specs(a.spec), cwd=a.cwd, log_dir=a.log_dir), indent=2))
+            return 0
+        if a.cmd == "adapters":
+            print(json.dumps([{"name": n, "capabilities": Registry.get(n).capabilities().__dict__}
+                              for n in Registry.list()], indent=2, default=str))
+            return 0
+        e = Maestro(a.db)
+        kw = {"actor": a.actor} if getattr(a, "actor", None) else {}
         if a.cmd == "start": out = e.start(a.project_id, a.title, a.objective, a.baseline, **kw)
         elif a.cmd == "show": out = e.get(a.wid)
         elif a.cmd == "list": out = e.list(a.project)
