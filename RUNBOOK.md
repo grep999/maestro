@@ -291,3 +291,28 @@ Round 3 (final diff): qwenf SHIP, nemosuper SHIP, glm53flash FIX-FIRST (unwrappe
 - `8b56b84f` tip `cafbc4d3aa5aa5e79cd50302…` events 10
 - `6cb222ea` tip `35d4bb70241e0e54b7d82f8d…` events 22
 - `828514ae` tip `57f8865ea530d607f8950938…` events 141
+
+## Phase 12 — collaboration loop (2026-12-15): no lane works in limbo
+
+| Piece | Contract |
+|---|---|
+| `maestro` | durable state, guards, hash-chained audit; does not launch agents |
+| hive `dispatch` | one question -> one answer; `session` reuse = same-agent follow-up |
+| hive `blackboard` | cross-agent chaining; empty lane retried then recorded, never silent |
+| `scripts/consult.py` | governed dialogue: schema-validated rounds, replies chained forward, dead lanes recorded, transcript per round |
+| `schemas/consult.schema.json` | hook governor: a dispatch without required fields cannot pass |
+| `scripts/validate_contracts.py` | proves schema and validator agree (4/4) |
+| context-mode MCP | indexes large inputs; retrieve cited chunks only — never dump whole repos to lanes |
+| skills | load before dispatch (maestro-workflow, hive-agent-army, hive-maestro-playbook) |
+
+Loop for closing a finding inside the framework:
+1. finding -> `maestro add-work` (RESEARCHER, acceptance JSON list).
+2. context-mode index -> retrieve cited chunks -> inline via `--context`; lanes quote, never guess.
+3. `consult.py --goal ... --agents a,b --rounds N` — A asks B, B's reply feeds A; every round schema-validated before dispatch.
+4. `blocked`/all-dead -> unblock path or add-work with evidence; `advance` -> `complete-work` with the transcript as evidence.
+5. `maestro review` gates the stage; `verify` seals the audit; tips published.
+
+Rules keeping dialogue organic:
+- The next question carries the previous reply verbatim — agents extend, not restate.
+- Empty lane -> retried by the runner, recorded blocked on failure. Limbo impossible by construction.
+- Anything failing the schema gate never reaches a lane.

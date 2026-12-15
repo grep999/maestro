@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Maestro Consult Round",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "round", "from_agent", "to_agent", "question", "verdict", "created_at"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "round": { "type": "integer", "minimum": 1 },
+    "workflow_id": { "type": "string" },
+    "from_agent": { "type": "string", "minLength": 1 },
+    "to_agent": { "type": "string", "minLength": 1 },
+    "question": { "type": "string", "minLength": 1, "maxLength": 8000 },
+    "context_refs": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "maxItems": 32
+    },
+    "reply": { "type": "string" },
+    "verdict": { "enum": ["advance", "revise", "blocked", "pending"] },
+    "next_question": { "type": "string" },
+    "evidence": { "type": "array", "items": { "type": "string" } },
+    "created_at": { "type": "string", "format": "date-time" }
+  }
+}

@@ -158,7 +158,20 @@ def main() -> None:
             w = eng.learn(w["id"], w["revision"], load(rep_path))
             validate_workflow_snapshot(w, workflow_schema)
     print("PASS workflow schema + all 6 stage packet examples")
-    print("PASS Maestro contracts (3/3)")
+
+    # Consult dialogue: schema + validator must agree (hook governor stays honest)
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from consult import validate as validate_consult
+    consult_schema = load("schemas/consult.schema.json")
+    sample = {k: {"schema_version": 1, "round": 1, "from_agent": "a", "to_agent": "b",
+                  "question": "q", "verdict": "pending",
+                  "created_at": "2026-12-15T00:00:00+00:00"}[k]
+              for k in consult_schema["required"]}
+    assert validate_consult(sample) == [], validate_consult(sample)
+    sample["verdict"] = "bogus"
+    assert "verdict" in " ".join(validate_consult(sample))
+    print("PASS consult schema + validator agreement")
+    print("PASS Maestro contracts (4/4)")
 
 
 if __name__ == "__main__":
