@@ -52,6 +52,18 @@ def _dump(value) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
 
 
+GENESIS = "0" * 64
+
+
+def _chain_line(seq, wid, rev, kind, old, new, actor, payload, stamp) -> str:
+    """Canonical event line. Payload is already sorted-compact from _dump()."""
+    return "\n".join(str(x) for x in (seq, wid, rev, kind, old or "", new or "", actor or "", payload or "", stamp))
+
+
+def _chain_hash(prev_hash: str, line: str) -> str:
+    return hashlib.sha256(f"{prev_hash}\n{line}".encode("utf-8")).hexdigest()
+
+
 def _file_sha256(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as fh:
@@ -178,6 +190,13 @@ class Maestro:
                 "fail_count": "ALTER TABLE workflows ADD COLUMN fail_count INTEGER NOT NULL DEFAULT 0",
                 "require_verified_checks": "ALTER TABLE workflows ADD COLUMN require_verified_checks INTEGER NOT NULL DEFAULT 0",
             }
+            ecols = {r[1] for r in db.execute("PRAGMA table_info(events)")}
+            for col, ddl in (
+                ("prev_hash", "ALTER TABLE events ADD COLUMN prev_hash TEXT"),
+                ("hash", "ALTER TABLE events ADD COLUMN hash TEXT"),
+            ):
+                if col not in ecols:
+                    db.execute(ddl)
             for col, ddl in migrations.items():
                 if col not in cols:
                     db.execute(ddl)
@@ -214,10 +233,20 @@ class Maestro:
             db.close()
 
     def _event(self, db, wid, rev, kind, old, new, actor, payload):
+        # Called inside BEGIN IMMEDIATE: max(seq)+1 is the next AUTOINCREMENT
+        # value under the write lock, so seq is bound into the hash.
+        seq = db.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM events").fetchone()[0]
+        prev = db.execute(
+            "SELECT hash FROM events WHERE workflow_id=? ORDER BY seq DESC LIMIT 1", (wid,)
+        ).fetchone()
+        prev_hash = prev["hash"] if prev and prev["hash"] else GENESIS
+        stamp = _now()
+        body = _dump(payload)
+        line = _chain_line(seq, wid, rev, kind, old, new, actor, body, stamp)
         db.execute(
-            "INSERT INTO events(workflow_id,revision,event_type,from_stage,to_stage,actor,payload,created_at) "
-            "VALUES(?,?,?,?,?,?,?,?)",
-            (wid, rev, kind, old, new, actor, _dump(payload), _now()),
+            "INSERT INTO events(seq,workflow_id,revision,event_type,from_stage,to_stage,actor,payload,created_at,prev_hash,hash) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            (seq, wid, rev, kind, old, new, actor, body, stamp, prev_hash, _chain_hash(prev_hash, line)),
         )
 
     def _snapshot(self, r) -> dict:
@@ -1030,6 +1059,50 @@ class Maestro:
             }
             for r in rows
         ]
+
+    def verify(self, wid: str) -> dict:
+        """Recompute the event hash chain. Proves tampering, not prevention (a DB
+        owner can drop the append-only triggers). Returns first broken seq."""
+        with self._db(readonly=True) as db:
+            rows = db.execute(
+                "SELECT * FROM events WHERE workflow_id=? ORDER BY seq", (wid,)
+            ).fetchall()
+        expected = GENESIS
+        for r in rows:
+            if r["prev_hash"] != expected:
+                return {"ok": False, "checked": len(rows), "broken_at": r["seq"],
+                        "reason": "prev_hash link broken"}
+            line = _chain_line(r["seq"], r["workflow_id"], r["revision"], r["event_type"],
+                               r["from_stage"], r["to_stage"], r["actor"], r["payload"], r["created_at"])
+            if _chain_hash(expected, line) != r["hash"]:
+                return {"ok": False, "checked": len(rows), "broken_at": r["seq"],
+                        "reason": "payload/hash mismatch"}
+            expected = r["hash"]
+        return {"ok": True, "checked": len(rows), "broken_at": None}
+
+    def backfill_hashchain(self) -> int:
+        """Seal legacy events that predate the hash columns. One-time migration."""
+        n = 0
+        with self._db() as db:
+            db.execute("DROP TRIGGER IF EXISTS events_no_update")
+            db.execute("DROP TRIGGER IF EXISTS events_no_delete")
+            wids = [r[0] for r in db.execute("SELECT DISTINCT workflow_id FROM events ORDER BY workflow_id")]
+            for wid in wids:
+                prev = GENESIS
+                for r in db.execute("SELECT * FROM events WHERE workflow_id=? ORDER BY seq", (wid,)).fetchall():
+                    line = _chain_line(r["seq"], r["workflow_id"], r["revision"], r["event_type"],
+                                       r["from_stage"], r["to_stage"], r["actor"], r["payload"], r["created_at"])
+                    h = _chain_hash(prev, line)
+                    db.execute("UPDATE events SET prev_hash=?, hash=? WHERE seq=?", (prev, h, r["seq"]))
+                    prev = h
+                    n += 1
+            db.executescript("""
+            CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events
+              BEGIN SELECT RAISE(ABORT,'event history is append-only'); END;
+            CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
+              BEGIN SELECT RAISE(ABORT,'event history is append-only'); END;
+            """)
+        return n
 
     def events(self, wid: str) -> list[dict]:
         with self._db(readonly=True) as db:

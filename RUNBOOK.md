@@ -257,3 +257,18 @@ Round 3 (final diff): qwenf SHIP, nemosuper SHIP, glm53flash FIX-FIRST (unwrappe
 - E2E proofs (each): start->ground->begin-momentum->run-checks->deliver(--checks-from)
   ->submit->review PASS --require-verified, no `--revision` typed anywhere.
 - 32/32 unittest PASS. Version stays 0.3.3 (same release line as merged remote main).
+
+## Phase 10 — hash-chained events + `maestro verify` (2026-12-15)
+
+- O5 (new, from the split): the audit trail must be provable outside the DB. Every
+  event row now carries `prev_hash` + `hash` (per-workflow chain, genesis `0*64`,
+  canonical line = seq|wid|rev|kind|old|new|actor|payload|stamp, bound under
+  BEGIN IMMEDIATE so seq is authoritative).
+- `maestro verify <wid>` recomputes the chain; exit 3 + broken seq on tamper.
+  Tamper tests: payload edit, middle deletion, legacy backfill, seal-then-append.
+- `backfill_hashchain()` seals legacy rows (temporarily drops the append-only
+  triggers, reseals them). Live DB sealed: 339/339 events across 8 workflows,
+  all verify ok. Pre-migration backup sha `301d52c9…`.
+- Named limitation (printed in OBJECTIVES + here): the chain proves tampering,
+  not prevention — a DB owner can drop triggers or rewrite the whole chain. A
+  tail anchor published outside the DB closes that; needs a decision.

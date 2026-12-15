@@ -24,7 +24,7 @@ Mesh work excluded by operator. Auth questions deferred to 9router (existing bou
 
 ## Objectives (each verifiable, ordered by dependency)
 
-### O1 — Evidence has a body [verification axis]
+### O1 Evidence has a body [verification axis]
 GateRunner persists every run's raw log under the DB's `logs/` dir; `CheckResult`
 gains `log_path`. Engine's proof path becomes single: file exists under the
 allowed dir + sha256 matches. The `runner_identity`/`ran_on_sha` trust branch is
@@ -57,3 +57,11 @@ hashes.
 ## Out of scope this cycle
 Signed receipts by a distinct principal (needs key custody decision); event-
 sourced state derivation (larger; do not half-do it); policy engine; anything mesh.
+
+### Shipped from this set (2026-12-15)
+- O1 done: evidence body (log_path + rehash), trust branch deleted.
+- O3 done: auto-revision + deliver --checks-from.
+- O4 done: orphan SRC chunks deleted, fake example hashes removed, test renamed.
+- O5 (added, from deepseek lane): hash-chained events + `maestro verify`.
+  Limitation: proves tampering, not prevention. Tail anchor outside the DB is the
+  next rung (decision needed on where to publish the tip).

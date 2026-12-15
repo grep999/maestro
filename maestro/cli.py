@@ -149,6 +149,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     x = s.add_parser("events")
     x.add_argument("wid")
+    x = s.add_parser("verify")
+    x.add_argument("wid")
 
     s.add_parser("adapters")
 
@@ -280,6 +282,11 @@ def main(argv=None) -> int:
                 out = e.assignments(a.wid)
             elif a.cmd == "events":
                 out = e.events(a.wid)
+            elif a.cmd == "verify":
+                out = e.verify(a.wid)
+                if not out["ok"]:
+                    print(json.dumps(out), file=sys.stderr)
+                    return 3
 
         print(json.dumps(out, indent=2, default=lambda o: o.__dict__))
         return 0
