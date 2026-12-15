@@ -1071,14 +1071,15 @@ class Maestro:
         for r in rows:
             if r["prev_hash"] != expected:
                 return {"ok": False, "checked": len(rows), "broken_at": r["seq"],
-                        "reason": "prev_hash link broken"}
+                        "reason": "prev_hash link broken", "tip": expected}
             line = _chain_line(r["seq"], r["workflow_id"], r["revision"], r["event_type"],
                                r["from_stage"], r["to_stage"], r["actor"], r["payload"], r["created_at"])
             if _chain_hash(expected, line) != r["hash"]:
                 return {"ok": False, "checked": len(rows), "broken_at": r["seq"],
-                        "reason": "payload/hash mismatch"}
+                        "reason": "payload/hash mismatch", "tip": expected}
             expected = r["hash"]
-        return {"ok": True, "checked": len(rows), "broken_at": None}
+        # tip is the chain head; publishing it outside the DB anchors tail truncation
+        return {"ok": True, "checked": len(rows), "broken_at": None, "tip": expected}
 
     def backfill_hashchain(self) -> int:
         """Seal legacy events that predate the hash columns. One-time migration."""

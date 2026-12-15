@@ -150,7 +150,7 @@ def build_parser() -> argparse.ArgumentParser:
     x = s.add_parser("events")
     x.add_argument("wid")
     x = s.add_parser("verify")
-    x.add_argument("wid")
+    x.add_argument("wid", nargs="?", default=None, help="omit to verify every workflow")
 
     s.add_parser("adapters")
 
@@ -283,10 +283,20 @@ def main(argv=None) -> int:
             elif a.cmd == "events":
                 out = e.events(a.wid)
             elif a.cmd == "verify":
-                out = e.verify(a.wid)
-                if not out["ok"]:
-                    print(json.dumps(out), file=sys.stderr)
-                    return 3
+                if a.wid:
+                    out = e.verify(a.wid)
+                    if not out["ok"]:
+                        print(json.dumps(out), file=sys.stderr)
+                        return 3
+                else:
+                    out = []
+                    broken = 0
+                    for w in e.list():
+                        r = e.verify(w["id"]); r["workflow_id"] = w["id"]
+                        out.append(r); broken += 0 if r["ok"] else 1
+                    if broken:
+                        print(json.dumps([r for r in out if not r["ok"]]), file=sys.stderr)
+                        return 3
 
         print(json.dumps(out, indent=2, default=lambda o: o.__dict__))
         return 0

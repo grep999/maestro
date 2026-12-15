@@ -32,6 +32,7 @@ class HashChainTests(unittest.TestCase):
         self.assertTrue(out["ok"]); self.assertGreaterEqual(out["checked"],3)
         rows=self._rows()
         self.assertEqual(rows[0]["prev_hash"],GENESIS)
+        self.assertEqual(out["tip"],rows[-1]["hash"])
 
     def test_tampered_payload_detected(self):
         # write a fresh event then tamper via a trigger-dropping session (simulates DB owner)

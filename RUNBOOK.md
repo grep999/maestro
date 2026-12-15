@@ -272,3 +272,22 @@ Round 3 (final diff): qwenf SHIP, nemosuper SHIP, glm53flash FIX-FIRST (unwrappe
 - Named limitation (printed in OBJECTIVES + here): the chain proves tampering,
   not prevention — a DB owner can drop triggers or rewrite the whole chain. A
   tail anchor published outside the DB closes that; needs a decision.
+
+## Phase 11 — external tip anchors (2026-12-15)
+
+- `verify` returns the chain tip per workflow; `maestro verify` (no wid) checks all.
+- Caught in production on first run: another session appended 3 events (seq 340-342)
+  with a stale engine — NULL hashes, prev_hash link broken. Resealed after inspection
+  (legit WORK_ITEM_CREATED, not tamper). Lesson: seal only from current code; the
+  chain found the gap the triggers never would.
+- Tips published here (pushed to GitHub = outside the DB owner's reach); truncation
+  of the live DB is detectable against these:
+
+- `81dd1b41` tip `157378ac0036d3b56a74d414…` events 85
+- `72e663ec` tip `aab1de8c7cbfe90129b26dc9…` events 33
+- `27f772f6` tip `3997e6a82c622b1053916ead…` events 5
+- `3a6351c1` tip `17c54e85f5f8e9f7311abe01…` events 20
+- `ba359787` tip `fba845544dcae4570272f3c9…` events 26
+- `8b56b84f` tip `cafbc4d3aa5aa5e79cd50302…` events 10
+- `6cb222ea` tip `35d4bb70241e0e54b7d82f8d…` events 22
+- `828514ae` tip `57f8865ea530d607f8950938…` events 141
