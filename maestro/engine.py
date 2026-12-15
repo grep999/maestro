@@ -237,9 +237,15 @@ class Maestro:
         # value under the write lock, so seq is bound into the hash.
         seq = db.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM events").fetchone()[0]
         prev = db.execute(
-            "SELECT hash FROM events WHERE workflow_id=? ORDER BY seq DESC LIMIT 1", (wid,)
+            "SELECT seq, hash FROM events WHERE workflow_id=? ORDER BY seq DESC LIMIT 1", (wid,)
         ).fetchone()
-        prev_hash = prev["hash"] if prev and prev["hash"] else GENESIS
+        if prev and prev["hash"] is None:
+            # Fail closed: appending onto an unsealed row would silently break the
+            # chain. The writer is on stale code — loud error, not a broken audit trail.
+            raise WorkflowError(
+                f"event chain unsealed at seq {prev['seq']}; run current maestro "
+                f"(backfill_hashchain) before writing")
+        prev_hash = prev["hash"] if prev else GENESIS
         stamp = _now()
         body = _dump(payload)
         line = _chain_line(seq, wid, rev, kind, old, new, actor, body, stamp)
