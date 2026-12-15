@@ -283,7 +283,7 @@ Round 3 (final diff): qwenf SHIP, nemosuper SHIP, glm53flash FIX-FIRST (unwrappe
 - Tips published here (pushed to GitHub = outside the DB owner's reach); truncation
   of the live DB is detectable against these:
 
-- `81dd1b41` tip `bca285275e3cded800e9862c…` events 87
+- `81dd1b41` tip `4ba3de3eb6d5d49b07880cc0…` events 88
 - `72e663ec` tip `aab1de8c7cbfe90129b26dc9…` events 33
 - `27f772f6` tip `3997e6a82c622b1053916ead…` events 5
 - `3a6351c1` tip `17c54e85f5f8e9f7311abe01…` events 20
@@ -291,15 +291,3 @@ Round 3 (final diff): qwenf SHIP, nemosuper SHIP, glm53flash FIX-FIRST (unwrappe
 - `8b56b84f` tip `cafbc4d3aa5aa5e79cd50302…` events 10
 - `6cb222ea` tip `35d4bb70241e0e54b7d82f8d…` events 22
 - `828514ae` tip `57f8865ea530d607f8950938…` events 141
-
-### Phase 11 addendum (same day, after the merged-tree review)
-- Backfill is now verify-first: it REFUSES to reseal a broken chain (a reseal must
-  never launder tamper evidence). Test: `test_backfill_refuses_to_launder_tamper`.
-- Engine fails closed on stale writers: appending onto an unsealed event row raises
-  `event chain unsealed at seq N` instead of silently breaking the chain. Two live
-  occurrences caught the same day (another session on stale maestro code).
-- Review hardening: stage-clear applies only to advancing verdicts (PASS/CONDITIONAL);
-  FAIL retreats without forcing dummy work-item completion, and now invalidates the
-  delivered candidate (`momentum_cycle=0`) so a fresh `deliver` is required.
-- CLI: `--no-require-verified` (escalate-only trap removed), `run-checks` warns when
-  logs land outside the DB's logs dir. 41 tests.
