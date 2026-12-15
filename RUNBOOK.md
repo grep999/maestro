@@ -300,6 +300,7 @@ Round 3 (final diff): qwenf SHIP, nemosuper SHIP, glm53flash FIX-FIRST (unwrappe
 | hive `dispatch` | one question -> one answer; `session` reuse = same-agent follow-up |
 | hive `blackboard` | cross-agent chaining; empty lane retried then recorded, never silent |
 | `scripts/consult.py` | governed dialogue: schema-validated rounds, replies chained forward, dead lanes recorded, transcript per round |
+| consult `--broker` | bounded queue: agents in one round run concurrently; a hung lane times out and is recorded blocked, never stalls the round |
 | `schemas/consult.schema.json` | hook governor: a dispatch without required fields cannot pass |
 | `scripts/validate_contracts.py` | proves schema and validator agree (4/4) |
 | context-mode MCP | indexes large inputs; retrieve cited chunks only — never dump whole repos to lanes |

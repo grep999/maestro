@@ -21,6 +21,7 @@ import json
 import sys
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HIVE = "http://127.0.0.1:8788"
@@ -115,12 +116,63 @@ def dialogue(goal: str, agents: list[str], rounds: int, context: str = "",
     return transcript
 
 
+def broker(goal: str, agents: list[str], rounds: int, context: str = "",
+           ask=hive_ask, workers: int = 2, timeout: int = 120,
+           out_path: str | None = None) -> list[dict]:
+    """Round-based work queue: agents in one round run concurrently, bounded by
+    `workers`; the next round starts only after all replies (or timeouts) land.
+
+    Deadlock-free by construction: no task waits on another in-flight task, a
+    dead lane is recorded after `timeout` seconds, and shutdown never waits on
+    hung futures. ponytail: in-memory queue; add a durable spool only if the
+    operator needs to survive a process kill mid-dialogue.
+    """
+    transcript: list[dict] = []
+    carry = goal
+    for r in range(1, rounds + 1):
+        pool = ThreadPoolExecutor(max_workers=max(1, min(workers, len(agents))))
+        pending = []
+        for i, agent in enumerate(agents):
+            question = (f"{carry}\n\nCONTEXT:\n{context}" if context else carry)[:20000]
+            packet = {
+                "schema_version": 1, "round": r,
+                "from_agent": agents[i - 1] if i else "orchestrator",
+                "to_agent": agent, "question": question, "verdict": "pending",
+                "created_at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
+            }
+            errs = validate(packet)
+            if errs:
+                pool.shutdown(wait=False, cancel_futures=True)
+                raise ValueError(f"consult packet invalid: {errs}")
+            pending.append((packet, pool.submit(ask, agent, question)))
+        deadline = time.time() + timeout
+        for packet, fut in pending:
+            left = max(1, int(deadline - time.time()))
+            try:
+                packet["reply"] = fut.result(timeout=left)
+                packet["verdict"] = "advance"
+            except Exception as e:
+                packet["reply"] = f"(no contribution from {packet['to_agent']}: {e})"
+                packet["verdict"] = "blocked"
+        pool.shutdown(wait=False, cancel_futures=True)
+        for packet, _ in pending:
+            transcript.append(packet)
+        if out_path:
+            Path(out_path).write_text(json.dumps(transcript, indent=2))
+        replies = "\n\n".join(f"[{p['to_agent']}] {p['reply']}" for p in [x[0] for x in pending])
+        carry = f"GOAL: {goal}\n\nPREVIOUS ROUND {r}:\n{replies}\n\nExtend the dialogue; cite file:line."
+    return transcript
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="governed agent dialogue")
     p.add_argument("--validate", help="validate a consult packet JSON file and exit")
     p.add_argument("--goal")
     p.add_argument("--agents", default="deepseek")
     p.add_argument("--rounds", type=int, default=1)
+    p.add_argument("--broker", action="store_true", help="bounded concurrent queue per round")
+    p.add_argument("--workers", type=int, default=2)
+    p.add_argument("--timeout", type=int, default=120)
     p.add_argument("--context", default="", help="comma-separated file paths to inline")
     p.add_argument("--out", default=None)
     a = p.parse_args(argv)
@@ -135,8 +187,12 @@ def main(argv=None) -> int:
         if not a.goal:
             p.error("--goal required unless --validate is used")
         ctx = read_context([f for f in a.context.split(",") if f.strip()])
-        transcript = dialogue(a.goal, [x.strip() for x in a.agents.split(",") if x.strip()],
-                              a.rounds, context=ctx, out_path=a.out)
+        agents = [x.strip() for x in a.agents.split(",") if x.strip()]
+        if a.broker:
+            transcript = broker(a.goal, agents, a.rounds, context=ctx, workers=a.workers,
+                                timeout=a.timeout, out_path=a.out)
+        else:
+            transcript = dialogue(a.goal, agents, a.rounds, context=ctx, out_path=a.out)
         dead = [t["to_agent"] for t in transcript if t["verdict"] == "blocked"]
         print(json.dumps({"rounds": len(transcript), "blocked": dead,
                           "verdicts": [t["verdict"] for t in transcript]}, indent=2))
