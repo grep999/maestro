@@ -33,7 +33,7 @@ def git_branch(workspace: str | Path = ".") -> str | None:
     return branch if proc.returncode == 0 and branch else None
 
 
-def worktree_add(
+def worktree_add(  # deprecated: no core caller; adapters should own isolation (v0.4)
     repo: str | Path, path: str | Path, branch: str, base_ref: str = "HEAD"
 ) -> Path:
     if not branch.strip() or branch.startswith("-"):
@@ -45,7 +45,9 @@ def worktree_add(
     return target
 
 
-def worktree_remove(repo: str | Path, path: str | Path) -> None:
+def worktree_remove(  # noqa: E501 deprecated: no core caller; adapters own isolation (v0.4)
+    repo: str | Path, path: str | Path,
+) -> None:
     proc = _run_git(["worktree", "remove", str(Path(path).resolve())], repo)
     if proc.returncode != 0:
         raise WorkflowError(f"git worktree remove failed: {proc.stderr.strip()}")

@@ -152,6 +152,9 @@ class Maestro:
               BEGIN SELECT RAISE(ABORT,'event history is append-only'); END;
             CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
               BEGIN SELECT RAISE(ABORT,'event history is append-only'); END;
+            CREATE TRIGGER IF NOT EXISTS events_require_seal BEFORE INSERT ON events
+              WHEN NEW.hash IS NULL
+              BEGIN SELECT RAISE(ABORT,'seal required: events must be written by current maestro (hash chain)'); END;
             CREATE TABLE IF NOT EXISTS work_items(
               id TEXT PRIMARY KEY,
               workflow_id TEXT NOT NULL REFERENCES workflows(id),

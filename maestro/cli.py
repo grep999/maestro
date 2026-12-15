@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from .adapters import AdapterError, get_registry
+from .adapters import AdapterError, get_registry, register_configured_adapters
 from .checks import GateRunner
 from .coding import coding_seed_work, coding_start
 from .engine import Maestro, WorkflowError
@@ -167,6 +167,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
+    try:
+        register_configured_adapters()
+    except AdapterError as e:  # bad env config must fail loudly, not half-register
+        print(f"maestro: {e}", file=sys.stderr)
+        return 2
     parser = build_parser()
     a = parser.parse_args(argv)
     try:
