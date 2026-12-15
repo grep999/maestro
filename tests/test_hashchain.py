@@ -71,6 +71,10 @@ class HashChainTests(unittest.TestCase):
         legacy=Maestro(db)
         lw=legacy.start("p","l","o")
         legacy.ground(lw["id"],0,GROUND)
+        with sqlite3.connect(db) as c:  # drop the seals, as a pre-O5 database would be
+            c.execute("DROP TRIGGER events_no_update")
+            c.execute("UPDATE events SET prev_hash=NULL, hash=NULL")
+            c.execute("CREATE TRIGGER events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT,'x'); END;")
         n=legacy.backfill_hashchain()
         self.assertGreaterEqual(n,2)
         self.assertTrue(legacy.verify(lw["id"])["ok"])

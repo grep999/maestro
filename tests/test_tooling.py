@@ -105,6 +105,21 @@ class HiveReviewFixTests(unittest.TestCase):
         w=self.e.submit_mastery(w["id"],w["revision"])
         with self.assertRaises(WorkflowError):
             self.e.review(w["id"],w["revision"],"PASS",[],["e"],require_verified=True)
+    def test_fail_requires_fresh_deliver(self):
+        w=self.e.deliver(self.w["id"],self.w["revision"],{"candidate_ref":"artifact:c","outcome":"o","changed_artifacts":[],"checks":[{"name":"c","outcome":"passed"}],"risks":[]},actor="alice")
+        w=self.e.submit_mastery(w["id"],w["revision"])
+        w=self.e.review(w["id"],w["revision"],"FAIL",[{"finding":"x"}],[],actor="bob")
+        with self.assertRaises(WorkflowError):
+            self.e.submit_mastery(w["id"],w["revision"])  # old candidate invalidated
+        w=self.e.deliver(w["id"],w["revision"],{"candidate_ref":"artifact:c2","outcome":"o2","changed_artifacts":[],"checks":[{"name":"c","outcome":"passed"}],"risks":[]},actor="alice")
+        self.assertEqual(self.e.submit_mastery(w["id"],w["revision"])["stage"],"MASTERY")
+    def test_open_mastery_item_does_not_block_fail_retreat(self):
+        w=self.e.deliver(self.w["id"],self.w["revision"],{"candidate_ref":"artifact:c","outcome":"o","changed_artifacts":[],"checks":[{"name":"c","outcome":"passed"}],"risks":[]},actor="alice")
+        w=self.e.submit_mastery(w["id"],w["revision"])
+        # a still-open MASTERY work item must not force dummy completion to retreat
+        item=self.e.add_work_item(w["id"],w["revision"],"review task","verify","INDEPENDENT_REVIEWER",["checked"])
+        w=self.e.review(w["id"],w["revision"],"FAIL",[{"finding":"incomplete"}],[],actor="bob")
+        self.assertEqual(w["stage"],"MOMENTUM")
     def test_cancel_rejects_unknown_workflow(self):
         with self.assertRaises(WorkflowError):
             self.e.assignment_transition("no-such-assignment","CANCELLED")

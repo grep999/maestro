@@ -559,7 +559,8 @@ class Maestro:
                 or not r["candidate_submitted"]
             ):
                 raise WorkflowError("no submitted current-cycle candidate to review")
-            self._stage_clear_tx(db, wid, "MASTERY")
+            # Stage-clear gates the EXIT to Repetition only. FAIL retreats and BLOCKED
+            # pauses — forcing mastery work items closed there invites dummy evidence.
 
             builder = r["builder_actor"]
             if builder and actor.lower() == builder.strip().lower():
@@ -652,6 +653,7 @@ class Maestro:
                         "mastery": _dump(p),
                         "mastery_cycle": r["cycle"],
                         "candidate_submitted": 0,
+                        "momentum_cycle": 0,  # FAIL invalidates the candidate; re-deliver required
                         "fail_count": new_fail_count,
                     },
                 )
@@ -671,6 +673,7 @@ class Maestro:
                         "mastery_cycle": r["cycle"],
                     },
                 )
+            self._stage_clear_tx(db, wid, "MASTERY")  # only an advancing verdict closes the stage
             return self._update_tx(
                 db,
                 r,
@@ -1082,22 +1085,34 @@ class Maestro:
         return {"ok": True, "checked": len(rows), "broken_at": None, "tip": expected}
 
     def backfill_hashchain(self) -> int:
-        """Seal legacy events that predate the hash columns. One-time migration."""
-        n = 0
+        """Seal events that predate the hash columns. Refuses if the existing chain
+        is already broken — a reseal must never launder tamper evidence."""
+        plan = []  # (seq, prev_hash, hash)
         with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            wids = [r[0] for r in db.execute("SELECT DISTINCT workflow_id FROM events ORDER BY workflow_id")]
+            for wid in wids:
+                prev = GENESIS
+                rows = db.execute("SELECT * FROM events WHERE workflow_id=? ORDER BY seq", (wid,)).fetchall()
+                for r in rows:
+                    line = _chain_line(r["seq"], r["workflow_id"], r["revision"], r["event_type"],
+                                       r["from_stage"], r["to_stage"], r["actor"], r["payload"], r["created_at"])
+                    if r["hash"] is not None:
+                        # sealed row: verify it, never rewrite it
+                        if r["prev_hash"] != prev or _chain_hash(prev, line) != r["hash"]:
+                            raise WorkflowError(
+                                f"event chain broken at seq {r['seq']}; refusing to reseal "
+                                f"(inspect with verify before sealing)")
+                        prev = r["hash"]
+                    else:
+                        h = _chain_hash(prev, line)
+                        plan.append((r["seq"], prev, h))
+                        prev = h
             db.execute("DROP TRIGGER IF EXISTS events_no_update")
             db.execute("DROP TRIGGER IF EXISTS events_no_delete")
             try:
-                wids = [r[0] for r in db.execute("SELECT DISTINCT workflow_id FROM events ORDER BY workflow_id")]
-                for wid in wids:
-                    prev = GENESIS
-                    for r in db.execute("SELECT * FROM events WHERE workflow_id=? ORDER BY seq", (wid,)).fetchall():
-                        line = _chain_line(r["seq"], r["workflow_id"], r["revision"], r["event_type"],
-                                           r["from_stage"], r["to_stage"], r["actor"], r["payload"], r["created_at"])
-                        h = _chain_hash(prev, line)
-                        db.execute("UPDATE events SET prev_hash=?, hash=? WHERE seq=?", (prev, h, r["seq"]))
-                        prev = h
-                        n += 1
+                for seq, prev_hash, h in plan:
+                    db.execute("UPDATE events SET prev_hash=?, hash=? WHERE seq=?", (prev_hash, h, seq))
             finally:
                 # never leave the append-only window open, even on failure
                 db.executescript("""
@@ -1106,7 +1121,7 @@ class Maestro:
                 CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
                   BEGIN SELECT RAISE(ABORT,'event history is append-only'); END;
                 """)
-        return n
+        return len(plan)
 
     def events(self, wid: str) -> list[dict]:
         with self._db(readonly=True) as db:

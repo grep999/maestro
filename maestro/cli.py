@@ -98,6 +98,7 @@ def build_parser() -> argparse.ArgumentParser:
     x.add_argument("--actor", default="independent_reviewer")
     x.add_argument("--candidate-ref")
     x.add_argument("--require-verified", action="store_true", default=None)
+    x.add_argument("--no-require-verified", action="store_false", dest="require_verified")
 
     x = s.add_parser("cancel")
     x.add_argument("wid")
@@ -179,7 +180,11 @@ def main(argv=None) -> int:
             else:
                 out = {"adapter": a.name, "healthy": True, "capabilities": adapter.capabilities().__dict__}
         elif a.cmd == "run-checks":
-            log_dir = a.log_dir or str(Path(a.db).resolve().parent / "logs")
+            log_dir = Path(a.log_dir or (Path(a.db).resolve().parent / "logs")).resolve()
+            trusted = (Path(a.db).resolve().parent / "logs").resolve()
+            if log_dir != trusted:
+                print(f"warning: log_dir {log_dir} is outside {trusted}; "
+                      f"require_verified will reject these checks", file=sys.stderr)
             out = GateRunner(a.workspace, log_dir=log_dir).run_preset(a.preset)
         else:
             e = Maestro(a.db)
