@@ -1086,22 +1086,25 @@ class Maestro:
         with self._db() as db:
             db.execute("DROP TRIGGER IF EXISTS events_no_update")
             db.execute("DROP TRIGGER IF EXISTS events_no_delete")
-            wids = [r[0] for r in db.execute("SELECT DISTINCT workflow_id FROM events ORDER BY workflow_id")]
-            for wid in wids:
-                prev = GENESIS
-                for r in db.execute("SELECT * FROM events WHERE workflow_id=? ORDER BY seq", (wid,)).fetchall():
-                    line = _chain_line(r["seq"], r["workflow_id"], r["revision"], r["event_type"],
-                                       r["from_stage"], r["to_stage"], r["actor"], r["payload"], r["created_at"])
-                    h = _chain_hash(prev, line)
-                    db.execute("UPDATE events SET prev_hash=?, hash=? WHERE seq=?", (prev, h, r["seq"]))
-                    prev = h
-                    n += 1
-            db.executescript("""
-            CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events
-              BEGIN SELECT RAISE(ABORT,'event history is append-only'); END;
-            CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
-              BEGIN SELECT RAISE(ABORT,'event history is append-only'); END;
-            """)
+            try:
+                wids = [r[0] for r in db.execute("SELECT DISTINCT workflow_id FROM events ORDER BY workflow_id")]
+                for wid in wids:
+                    prev = GENESIS
+                    for r in db.execute("SELECT * FROM events WHERE workflow_id=? ORDER BY seq", (wid,)).fetchall():
+                        line = _chain_line(r["seq"], r["workflow_id"], r["revision"], r["event_type"],
+                                           r["from_stage"], r["to_stage"], r["actor"], r["payload"], r["created_at"])
+                        h = _chain_hash(prev, line)
+                        db.execute("UPDATE events SET prev_hash=?, hash=? WHERE seq=?", (prev, h, r["seq"]))
+                        prev = h
+                        n += 1
+            finally:
+                # never leave the append-only window open, even on failure
+                db.executescript("""
+                CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events
+                  BEGIN SELECT RAISE(ABORT,'event history is append-only'); END;
+                CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
+                  BEGIN SELECT RAISE(ABORT,'event history is append-only'); END;
+                """)
         return n
 
     def events(self, wid: str) -> list[dict]:
