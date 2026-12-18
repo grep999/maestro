@@ -100,7 +100,8 @@ Maestro-Workflow: <wid>         <- required
 Maestro-Phase: <stage>          <- must equal the workflow stage now
 Maestro-Cycle: <n>              <- must equal workflow cycle
 Maestro-Candidate: <sha>        <- MOMENTUM+; MASTERY/REPETITION must equal delivered sha
-Reviewed-By: <actor>            <- MASTERY; must equal the recorded reviewer (independence)
+Reviewed-By: <actor>            <- MASTERY; must equal the recorded reviewer; commit-record
+                                #   in MASTERY is refused until a review has been recorded
 Evidence-Checks: <names>        <- MASTERY; same required checks that PASS needs
 ```
 
