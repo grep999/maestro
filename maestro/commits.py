@@ -84,7 +84,9 @@ def validate(message: str, workflow: dict) -> list[str]:
             errs.append("GROUNDING commits must not carry Maestro-Candidate (nothing built yet)")
     elif phase == "MOMENTUM":
         # MOMENTUM is the only phase that produces the candidate; candidate trailer is optional
-        if tr.get("Maestro-Candidate") and cand_sha and not cand_sha.startswith(tr["Maestro-Candidate"]):
+        if tr.get("Maestro-Candidate") and not cand_sha:
+            errs.append("Maestro-Candidate set but no candidate delivered yet — deliver first")
+        elif tr.get("Maestro-Candidate") and cand_sha and not cand_sha.startswith(tr["Maestro-Candidate"]):
             errs.append(f"Maestro-Candidate {tr['Maestro-Candidate']} != delivered candidate {cand_sha}")
     if phase in ("MASTERY", "REPETITION") and "Evidence:" not in c.body:
         errs.append("body must contain an 'Evidence:' section once a candidate exists")

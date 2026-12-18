@@ -59,11 +59,18 @@ class CommitShapeTests(unittest.TestCase):
                                 what="a", why="b", sha="abc1234")
         self.assertTrue(any("must not carry Maestro-Candidate" in e for e in validate(msg, w)))
 
+    def test_momentum_candidate_without_delivery_rejected(self):
+        w = make_workflow(self.e)
+        msg = trailered_message(GOOD_SUBJECT, wid=w["id"], phase="MOMENTUM", cycle=w["cycle"],
+                                what="a", why="b", sha="abc1234def")
+        errs = validate(msg, w)
+        self.assertTrue(any("no candidate delivered yet" in e for e in errs), errs)
+
     def test_record_commit_seals_chain_and_feed(self):
         w = make_workflow(self.e)
         msg = trailered_message(GOOD_SUBJECT, wid=w["id"], phase="MOMENTUM", cycle=w["cycle"],
                                 what="guard added", why="crash on truncated frame",
-                                evidence="test: parser_bounds")
+                                evidence="test: parser_bounds")  # no sha: no candidate delivered
         out = self.e.record_commit(w["id"], w["revision"], msg, "abc1234def",
                                    lanes=[{"agent": "deepseek", "verdict": "PASS", "text": "lgtm"}])
         self.assertTrue(self.e.verify(w["id"])["ok"])

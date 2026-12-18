@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -209,6 +210,9 @@ def main(argv=None) -> int:
             msg = Path(a.message_file).read_text(encoding="utf-8")
             w = e.get(a.wid)
             errs = validate_commit(msg, w)
+            if a.sha and not re.fullmatch(r"[0-9a-f]{7,40}", a.sha):
+                print(json.dumps({"ok": False, "errors": ["--sha must be a git sha (7..40 hex)"]}, indent=2), file=sys.stderr)
+                return 2
             if a.cmd == "commit-check":
                 out = {"ok": not errs, "errors": errs}
                 print(json.dumps(out, indent=2))
