@@ -91,6 +91,8 @@ def validate(message: str, workflow: dict) -> list[str]:
     if phase in ("MASTERY", "REPETITION") and "Evidence:" not in c.body:
         errs.append("body must contain an 'Evidence:' section once a candidate exists")
     if phase == "MASTERY":
+        if not mastery.get("reviewer_actor"):
+            errs.append("MASTERY commits are recorded after review — no reviewer recorded yet")
         if not tr.get("Maestro-Candidate"):
             errs.append("MASTERY commits require Maestro-Candidate")
         elif cand_sha and not cand_sha.startswith(tr["Maestro-Candidate"]):

@@ -59,6 +59,21 @@ class CommitShapeTests(unittest.TestCase):
                                 what="a", why="b", sha="abc1234")
         self.assertTrue(any("must not carry Maestro-Candidate" in e for e in validate(msg, w)))
 
+    def test_mastery_commit_before_review_rejected(self):
+        w = make_workflow(self.e)
+        # deliver a candidate, enter MASTERY, but do NOT review yet
+        self.e.deliver(w["id"], w["revision"], {
+            "candidate_ref": "agent:deepseek@abc1234def", "outcome": "o",
+            "changed_artifacts": [], "risks": [],
+            "checks": [{"name": "c", "outcome": "passed"}]}, actor="deepseek")
+        self.e.submit_mastery(w["id"], self.e.get(w["id"])["revision"], actor="deepseek")
+        w = self.e.get(w["id"])
+        msg = trailered_message(GOOD_SUBJECT, wid=w["id"], phase="MASTERY", cycle=w["cycle"],
+                                what="a", why="b", evidence="e", sha="abc1234def",
+                                reviewed_by="nemosuper", checks=["c"])
+        errs = validate(msg, w)
+        self.assertTrue(any("recorded after review" in e for e in errs), errs)
+
     def test_momentum_candidate_without_delivery_rejected(self):
         w = make_workflow(self.e)
         msg = trailered_message(GOOD_SUBJECT, wid=w["id"], phase="MOMENTUM", cycle=w["cycle"],
