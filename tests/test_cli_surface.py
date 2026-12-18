@@ -54,6 +54,24 @@ class SurfaceTests(unittest.TestCase):
         jout(self.db, "ground", wid, json.dumps(GROUND))
         jout(self.db, "begin-momentum", wid)
 
+        # commit contract (schemas/commit.schema.json)
+        import maestro.commits as cm
+        w = jout(self.db, "show", wid)
+        msg = cm.trailered_message("fix(engine): reject truncated frames", wid=wid,
+            phase="MOMENTUM", cycle=w["cycle"], what="guard at parse edge",
+            why="silent daemon kill", evidence="tests/test_parser.py")
+        mf = Path(self.tmp.name) / "c.msg"; mf.write_text(msg)
+        self.assertTrue(jout(self.db, "commit-check", wid, str(mf), "--sha", "abc1234def")["ok"])
+        bad = msg.replace("Why: silent daemon kill", "just a body")
+        bf = Path(self.tmp.name) / "b.msg"; bf.write_text(bad)
+        code, out = run(self.db, "commit-check", wid, str(bf))
+        self.assertEqual(code, 2)
+        jout(self.db, "commit-record", wid, str(mf), "abc1234def",
+             "--lanes", json.dumps([{"agent": "deepseek", "verdict": "PASS", "text": "lgtm"}]))
+        self.assertTrue(any(ev["type"] == "COMMIT_RECORDED" for ev in jout(self.db, "events", wid)))
+        # commit feed lands next to the db
+        self.assertTrue((Path(self.db).resolve().parent / "commits.jsonl").exists())
+
         aid = jout(self.db, "assign", wid, "BUILDER", "implementation", '{"deliverable":"x"}')["assignment_id"]
         jout(self.db, "assignment", aid, "ACCEPTED")
         jout(self.db, "assignment", aid, "RUNNING")

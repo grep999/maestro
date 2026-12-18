@@ -158,6 +158,18 @@ def build_parser() -> argparse.ArgumentParser:
     x = s.add_parser("adapter-health")
     x.add_argument("--name", required=True)
 
+    x = s.add_parser("commit-check")
+    x.add_argument("wid")
+    x.add_argument("message_file")
+    x.add_argument("--sha", default=None)
+
+    x = s.add_parser("commit-record")
+    x.add_argument("wid")
+    x.add_argument("message_file")
+    x.add_argument("sha")
+    x.add_argument("--lanes", default="[]", help="JSON list of {agent,verdict,text} review inputs")
+    x.add_argument("--actor", default="orchestrator")
+
     x = s.add_parser("run-checks")
     x.add_argument("--workspace", default=".")
     x.add_argument("--preset", default="python")
@@ -191,6 +203,21 @@ def main(argv=None) -> int:
                 print(f"warning: log_dir {log_dir} is outside {trusted}; "
                       f"require_verified will reject these checks", file=sys.stderr)
             out = GateRunner(a.workspace, log_dir=log_dir).run_preset(a.preset)
+        elif a.cmd in ("commit-check", "commit-record"):
+            from .commits import validate as validate_commit
+            e = Maestro(a.db)
+            msg = Path(a.message_file).read_text(encoding="utf-8")
+            w = e.get(a.wid)
+            errs = validate_commit(msg, w)
+            if a.cmd == "commit-check":
+                out = {"ok": not errs, "errors": errs}
+                print(json.dumps(out, indent=2))
+                return 0 if not errs else 2
+            if errs:
+                print(json.dumps({"ok": False, "errors": errs}, indent=2), file=sys.stderr)
+                return 2
+            out = e.record_commit(a.wid, w["revision"], msg, a.sha,
+                                  actor=a.actor, lanes=json.loads(a.lanes))
         else:
             e = Maestro(a.db)
             if getattr(a, "revision", None) is None and getattr(a, "wid", None):

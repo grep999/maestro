@@ -171,7 +171,26 @@ def main() -> None:
     sample["verdict"] = "bogus"
     assert "verdict" in " ".join(validate_consult(sample))
     print("PASS consult schema + validator agreement")
-    print("PASS Maestro contracts (4/4)")
+    # Commit treatment: schema declares required trailers; validator enforces per-phase invariants
+    commit_schema = load("schemas/commit.schema.json")
+    from maestro.commits import validate as validate_commit
+    from maestro.engine import Maestro as _M
+    _d = tempfile.mkdtemp()
+    _e = _M(_d + "/c.sqlite3")
+    _w = _e.start("p", "t", "o", actor="x"); _e.ground(_w["id"], _w["revision"],
+        {"purpose":"p","sources":["s"],"constraints":[],"dependencies":[],"risks":[],
+         "acceptance":["a"],"next_increment":"i"}, actor="x")
+    _e.begin_momentum(_w["id"], _e.get(_w["id"])["revision"], actor="x")
+    _w = _e.get(_w["id"])
+    from maestro.commits import trailered_message as _tm
+    _msg = _tm("fix(x): why", wid=_w["id"], phase="MOMENTUM", cycle=_w["cycle"],
+               what="w", why="y")
+    assert validate_commit(_msg, _w) == [], validate_commit(_msg, _w)
+    assert any("Why" in e for e in validate_commit(_msg.replace("Why: y", "body"), _w))
+    assert commit_schema["properties"]["trailers"]["required"] == \
+        ["Maestro-Workflow", "Maestro-Phase", "Maestro-Cycle"]
+    print("PASS commit schema + per-phase invariants")
+    print("PASS Maestro contracts (5/5)")
 
 
 if __name__ == "__main__":

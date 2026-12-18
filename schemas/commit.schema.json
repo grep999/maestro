@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Maestro Commit Treatment",
+  "description": "How a commit message is shaped in each workflow phase, and what must hold before maestri accepts it. Enforced by maestro/commits.py.",
+  "type": "object",
+  "required": ["phase", "trailers"],
+  "properties": {
+    "phase": { "enum": ["GROUNDING", "MOMENTUM", "MASTERY", "REPETITION"] },
+    "subject": {
+      "type": "string",
+      "pattern": "^(feat|fix|refactor|test|docs|chore|perf|build|ci)(\\([a-z0-9._/-]+\\))?: .{3,72}$"
+    },
+    "body": { "type": "string", "maxLength": 4000 },
+    "trailers": {
+      "type": "object",
+      "required": ["Maestro-Workflow", "Maestro-Phase", "Maestro-Cycle"],
+      "additionalProperties": { "type": "string" },
+      "properties": {
+        "Maestro-Workflow": { "type": "string", "minLength": 8 },
+        "Maestro-Phase": { "enum": ["GROUNDING", "MOMENTUM", "MASTERY", "REPETITION"] },
+        "Maestro-Cycle": { "type": "string", "pattern": "^[0-9]+$" },
+        "Maestro-Candidate": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+        "Reviewed-By": { "type": "string", "minLength": 1 },
+        "Evidence-Checks": { "type": "string" }
+      }
+    }
+  },
+  "x-phase-invariants": {
+    "GROUNDING": [
+      "no Maestro-Candidate trailer (no code candidate exists yet)",
+      "Maestro-Phase must be GROUNDING",
+      "commit is plan/docs only; code changes are rejected by reviewers"
+    ],
+    "MOMENTUM": [
+      "Maestro-Workflow + Maestro-Phase=MOMENTUM + Maestro-Cycle required",
+      "Maestro-Candidate optional; when set it must be an ancestor-free fresh sha (candidate_ref records it)",
+      "changes come only from BUILDER assignments recorded in the workflow"
+    ],
+    "MASTERY": [
+      "Maestro-Candidate required and must equal the delivered candidate sha",
+      "Reviewed-By required; reviewer actor must differ from builder actor",
+      "Evidence-Checks must list the same required checks that PASS needs"
+    ],
+    "REPETITION": [
+      "Maestro-Phase=REPETITION and Maestro-Candidate of the accepted candidate",
+      "commit is the final one of the cycle; learn() is the last workflow write after it",
+      "Evidence: section mandatory"
+    ]
+  }
+}

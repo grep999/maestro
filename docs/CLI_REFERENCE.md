@@ -85,6 +85,33 @@ python3 scripts/consult.py --validate packet.json
 - Sequential mode: A asks B, reply carried forward verbatim. `--broker`: all agents of a round run concurrently on a bounded worker queue; a hung lane times out and is recorded `blocked`; `shutdown(wait=False, cancel_futures=True)` so nothing holds the process.
 - Transcript written after each round; exit 3 if any lane blocked.
 
+## Commit treatment (schemas/commit.schema.json, maestro/commits.py)
+
+Every commit in the governed flow has one fixed shape, at all times:
+
+```
+<type>(<scope>): <3..72 chars>
+
+What: <one or two lines>
+Why: <one line>
+Evidence: <links/hashes>        <- mandatory from MASTERY on
+
+Maestro-Workflow: <wid>         <- required
+Maestro-Phase: <stage>          <- must equal the workflow stage now
+Maestro-Cycle: <n>              <- must equal workflow cycle
+Maestro-Candidate: <sha>        <- MOMENTUM+; MASTERY/REPETITION must equal delivered sha
+Reviewed-By: <actor>            <- MASTERY; must equal the recorded reviewer (independence)
+Evidence-Checks: <names>        <- MASTERY; same required checks that PASS needs
+```
+
+- `maestro commit-check <wid> <msg-file> [--sha SHA]` → `{"ok":bool,"errors":[...]}` (exit 2 if broken).
+- `maestro commit-record <wid> <msg-file> <sha> [--lanes JSON]` → validates, seals
+  `COMMIT_RECORDED` into the hash chain, and appends one line to
+  `<db dir>/commits.jsonl` (the feed hive's dashboard `/api/commits` + UI
+  "commits" tab read for transparent per-model history).
+- Unvalidated commit = never recorded; the feed and the chain only contain
+  invariants-clean commits.
+
 ## Contracts
 
 `python3 scripts/validate_contracts.py` — validates task/handoff/workflow

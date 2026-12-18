@@ -1132,6 +1132,36 @@ class Maestro:
                 """)
         return len(plan)
 
+    def record_commit(self, wid: str, rev: int, message: str, sha: str, *,
+                      actor: str = "orchestrator", lanes: list[dict] | None = None) -> dict:
+        """Validate a commit against schemas/commit.schema.json invariants and seal it
+        into the event chain (COMMIT_RECORDED) plus the shared commits.jsonl feed that
+        hive's UI reads. Raises on any invariant violation — unrecorded commit = not real."""
+        from .commits import parse, validate as validate_commit  # local: avoid import cycle
+        w = self.get(wid)
+        errs = validate_commit(message, w)
+        if errs:
+            raise WorkflowError("commit invariant violation: " + "; ".join(errs))
+        c = parse(message)
+        payload = {
+            "sha": sha, "subject": c.subject, "body": c.body, "trailers": c.trailers,
+            "lanes": lanes or [],
+        }
+        with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            r = self._fetch_for_write(db, wid, rev)
+            out = self._update_tx(db, r, rev, actor, "COMMIT_RECORDED", payload, {})
+        feed = Path(self.database).resolve().parent / "commits.jsonl"
+        line = {
+            "ts": _now(), "wid": wid, "project": w["project_id"], "title": w["title"],
+            "stage": w["stage"], "cycle": w["cycle"], "sha": sha,
+            "subject": c.subject, "body": c.body, "trailers": c.trailers,
+            "lanes": lanes or [],
+        }
+        with feed.open("a", encoding="utf-8") as f:
+            f.write(_dump(line) + "\n")
+        return out
+
     def events(self, wid: str) -> list[dict]:
         with self._db(readonly=True) as db:
             rows = db.execute(
