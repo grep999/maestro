@@ -8,12 +8,12 @@ import sys
 from .connector import Connector
 
 
-def serve(
-    database: str = ".maestro/state.sqlite3",
-    transport: str = "stdio",
+def create_server(
+    database: str,
     host: str = "127.0.0.1",
     port: int = 8765,
-) -> None:
+):
+    """Build the MCP server without starting its transport (also used by smoke tests)."""
     try:
         from mcp.server.fastmcp import FastMCP
     except ImportError as exc:
@@ -71,8 +71,17 @@ def serve(
         """Accept, run, return or cancel an assignment through Maestro's state machine."""
         return api.transition_assignment(assignment_id, status, result)
 
-    server.run(transport=transport)
+    return server
 
+
+def serve(
+    database: str = ".maestro/state.sqlite3",
+    transport: str = "stdio",
+    host: str = "127.0.0.1",
+    port: int = 8765,
+) -> None:
+    server = create_server(database, host, port)
+    server.run(transport=transport)
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Maestro MCP workflow connector")
