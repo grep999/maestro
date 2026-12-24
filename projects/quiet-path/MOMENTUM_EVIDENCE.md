@@ -76,3 +76,16 @@ Reproduction:
 5. Run `python3 -m unittest discover -s tests -v`; this naming pattern discovers zero tests.
 
 Disposition: confirms `QP.MOMENTUM.TEST-RUNNER` is a valid, reproducible blocker. It does not authorize source edits because the active Maestro workflow and candidate grounding remain unverified.
+
+
+## Grounding recheck — 2026-12-24 (live execution session)
+
+- Recomputed the SHA-256 of the mounted archive `/mnt/data/the-quiet-path-deep-review-build.zip`: `daef9e16694f316cab5fb95316dd7b56c91bd7f02107f4e24209d13ece63f181`. It matches the candidate identity above.
+- Inspected the mounted working tree `/mnt/data/the-quiet-path`: it contains only `README.md`; it is not a usable source checkout. The ZIP is the only complete source candidate currently mounted.
+- Checked the execution environment for `maestro`, `/home/m/src/maestro` and `/home/m/.maestro/state.sqlite3`: none are present. This does not imply the user's own machine lacks them; they are simply not mounted in this session.
+- Retrieved the exact Task Packet v2 schema from the active Maestro branch (blob SHA `15b4050fd6392cf8e6bd16a2099383a9ed349124`) and checked all four current Quiet Path task packets against its declared contract: required keys, no undeclared top-level fields, field types, enum values, task-id pattern, string bounds, array minimums, and nested baseline fields. All four packets satisfy those checked schema constraints with zero reported violations. This was a targeted schema-contract validation, not a full JSON Schema Draft 2020-12 validator run.
+- Reconfirmed that the GitHub project adapter and task packets remain documentation records; they do not supply a live workflow ID, revision or verified event chain.
+
+### Current decision
+
+GROUNDING remains **BLOCKED**. The archive identity and four task-packet contracts are now independently rechecked. The immediate blocker is operational access to the user's existing Maestro installation/database and a full source checkout in the governed workspace. Do not initialize a second unrelated database or edit source outside the workflow. Once the actual Maestro workspace is available, inspect its existing Quiet Path workflow before creating anything; if none exists, initialize one there, record its ID/revision/event chain, and submit the grounding packet.
