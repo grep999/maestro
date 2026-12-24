@@ -57,12 +57,12 @@ def restore_state() -> str:
         )
         with zipfile.ZipFile(__import__("io").BytesIO(archive)) as zf:
             names = zf.namelist()
-            db_entries = [n for n in names if n == "state.sqlite3"]
+            db_entries = [n for n in names if n == "state.sqlite3" or n.endswith("/state.sqlite3")]
             if len(db_entries) != 1:
                 raise RuntimeError("state artifact has no unique state.sqlite3")
             DB.parent.mkdir(parents=True, exist_ok=True)
             DB.write_bytes(zf.read(db_entries[0]))
-        return f"restored state artifact {artifact['id']} from run {artifact['workflow_run']['id']}"
+        return f"restored state artifact {artifact['id']} created {artifact['created_at']}"
     except urllib.error.HTTPError as exc:
         raise RuntimeError(f"GitHub artifact restore failed: HTTP {exc.code}") from exc
 
