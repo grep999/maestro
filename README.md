@@ -145,3 +145,15 @@ MIT
 ## Live agent connector
 
 Maestro exposes its durable workflow state and event loop to MCP-capable agents. Install the optional connector with `python3 -m pip install -e '.[mcp]'`, then run `maestro-mcp --db /absolute/path/to/.maestro/state.sqlite3 --transport stdio`. The connector provides resumable event polling, workflow snapshots, and revision-guarded work-item/assignment transitions. See [docs/MCP_CONNECTOR.md](docs/MCP_CONNECTOR.md) for client setup and security boundaries.
+
+
+## GitHub Actions runtime bridge
+
+Maestro can also run asynchronously on GitHub-hosted runners. Create an issue titled
+`[maestro] ...` with a JSON command body; the Actions worker restores the latest
+SQLite state artifact, executes an allow-listed Maestro CLI operation, saves the new
+database and posts the result back to the issue. This lets ChatGPT submit work and
+pick up the result through GitHub without a permanently hosted MCP server.
+
+See [docs/GITHUB_ACTIONS_RUNTIME.md](docs/GITHUB_ACTIONS_RUNTIME.md) for the command
+protocol, artifact continuity and security boundaries.
