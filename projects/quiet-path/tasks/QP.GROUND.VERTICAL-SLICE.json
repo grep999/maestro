@@ -33,7 +33,7 @@
     "Pinned Luau/Rojo toolchain",
     "Private Roblox Studio development environment",
     "DataStore failure-injection test plan",
-    "Candidate artifact: the-quiet-path-momentum-build.zip (SHA-256 9a035709b4564d7c6004764312f0cd1f8068c45664931763c4407824686b5f56)"
+    "Candidate artifact: the-quiet-path-momentum-build.zip (SHA-256 93e616593cd8eb95c6877a68224f164fc2afb334e329787c912f36ca999da227)"
   ],
   "acceptance": [
     "Baseline is identified by immutable SHA-256 or Git commit SHA.",
