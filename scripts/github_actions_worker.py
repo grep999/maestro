@@ -66,6 +66,30 @@ def request(url: str, *, stage: str, data=None):
         raise RuntimeError(f"{stage} failed: {type(exc).__name__}") from exc
 
 
+def _install_database_bytes(database: bytes, destination: Path, artifact_id: int) -> None:
+    """Validate a downloaded database before atomically replacing durable state."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(destination.name + ".restore.tmp")
+    temporary.unlink(missing_ok=True)
+    try:
+        temporary.write_bytes(database)
+        try:
+            with sqlite3.connect(temporary) as conn:
+                integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
+        except sqlite3.DatabaseError as exc:
+            raise RuntimeError(
+                f"restored artifact {artifact_id} does not contain a readable SQLite database"
+            ) from exc
+        if integrity != "ok":
+            raise RuntimeError(
+                f"restored artifact {artifact_id} has SQLite integrity failure: {integrity}"
+            )
+        os.replace(temporary, destination)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
 def restore_state() -> str:
     raw, _ = request(
         f"{API}/repos/{REPO}/actions/artifacts?per_page=100",
@@ -95,25 +119,10 @@ def restore_state() -> str:
                     f"artifact {artifact['id']} must contain exactly one state.sqlite3; "
                     f"found {len(db_entries)}"
                 )
-            DB.parent.mkdir(parents=True, exist_ok=True)
-            DB.write_bytes(zf.read(db_entries[0]))
+            _install_database_bytes(zf.read(db_entries[0]), DB, artifact["id"])
     except zipfile.BadZipFile as exc:
         raise RuntimeError(
             f"artifact {artifact['id']} download was not a valid ZIP archive"
-        ) from exc
-
-    # Refuse to run Maestro against corrupt or unrelated state.
-    try:
-        with sqlite3.connect(DB) as conn:
-            integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
-            if integrity != "ok":
-                raise RuntimeError(
-                    f"restored artifact {artifact['id']} has SQLite integrity failure: {integrity}"
-                )
-    except sqlite3.DatabaseError as exc:
-        DB.unlink(missing_ok=True)
-        raise RuntimeError(
-            f"restored artifact {artifact['id']} does not contain a readable SQLite database"
         ) from exc
     return f"restored and integrity-checked artifact {artifact['id']} ({artifact['created_at']})"
 
@@ -156,7 +165,7 @@ def main() -> int:
     if DB.exists():
         with sqlite3.connect(DB) as conn:
             conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    OUT.write_text(json.dumps(result, indent=2) + "\\n")
+    OUT.write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))
     return proc.returncode
 
