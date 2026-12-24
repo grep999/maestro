@@ -9,10 +9,10 @@ description = "Agent-agnostic workflow control plane for verified coding outcome
 requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = []
+readme = "README.md"
 
 [project.optional-dependencies]
 mcp = ["mcp>=1.0,<2"]
-readme = "README.md"
 
 [project.scripts]
 maestro = "maestro.cli:main"
