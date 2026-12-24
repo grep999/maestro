@@ -6,4 +6,8 @@ Each adapter connects Maestro to one independently governed project. It records 
 
 Project code, product identity, canonical backlog, domain documentation and evidence remain in their own source of truth. Maestro must work with this directory empty.
 
-Start with [PROJECT_ADAPTER_TEMPLATE.md](PROJECT_ADAPTER_TEMPLATE.md).
+## Active adapters
+
+- [The Quiet Path](quiet-path/PROJECT.md) — Roblox contemplative exploration game; current grounding packet and quality gates are in the adapter directory.
+
+Start new adapters with [PROJECT_ADAPTER_TEMPLATE.md](PROJECT_ADAPTER_TEMPLATE.md).
