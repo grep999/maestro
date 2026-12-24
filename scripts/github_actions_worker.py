@@ -1,12 +1,14 @@
 """Execute one allow-listed Maestro CLI operation from a trusted GitHub issue."""
 from __future__ import annotations
 
+import io
 import json
 import os
 import sqlite3
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -25,7 +27,25 @@ ALLOWED = {
 }
 
 
-def request(url: str, *, data=None):
+class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Never forward the GitHub bearer token to a signed external download URL."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if redirected is None:
+            return None
+        old = urllib.parse.urlsplit(req.full_url)
+        new = urllib.parse.urlsplit(newurl)
+        if (old.scheme, old.netloc) != (new.scheme, new.netloc):
+            redirected.remove_header("Authorization")
+            redirected.remove_header("Proxy-Authorization")
+        return redirected
+
+
+HTTP = urllib.request.build_opener(SafeRedirectHandler)
+
+
+def request(url: str, *, stage: str, data=None):
     req = urllib.request.Request(
         url, data=data,
         headers={
@@ -36,35 +56,66 @@ def request(url: str, *, data=None):
         },
         method="GET" if data is None else "POST",
     )
-    with urllib.request.urlopen(req, timeout=30) as response:
-        return response.read(), response.headers.get("Content-Type", "")
+    try:
+        with HTTP.open(req, timeout=30) as response:
+            return response.read(), response.headers.get("Content-Type", "")
+    except urllib.error.HTTPError as exc:
+        # Keep diagnostics actionable without exposing tokens or signed URLs.
+        raise RuntimeError(f"{stage} failed: HTTP {exc.code}") from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise RuntimeError(f"{stage} failed: {type(exc).__name__}") from exc
 
 
 def restore_state() -> str:
-    url = f"{API}/repos/{REPO}/actions/artifacts?per_page=100"
+    raw, _ = request(
+        f"{API}/repos/{REPO}/actions/artifacts?per_page=100",
+        stage="GitHub Actions artifact listing",
+    )
+    artifacts = json.loads(raw).get("artifacts", [])
+    candidates = [
+        item for item in artifacts
+        if item.get("name") == "maestro-state" and not item.get("expired")
+    ]
+    if not candidates:
+        return "no previous state artifact; initialized a new workflow database"
+
+    artifact = max(candidates, key=lambda item: item["created_at"])
+    archive, _ = request(
+        f"{API}/repos/{REPO}/actions/artifacts/{artifact['id']}/zip",
+        stage=f"GitHub Actions artifact {artifact['id']} ZIP download",
+    )
     try:
-        raw, _ = request(url)
-        artifacts = json.loads(raw).get("artifacts", [])
-        candidates = [
-            item for item in artifacts
-            if item.get("name") == "maestro-state" and not item.get("expired")
-        ]
-        if not candidates:
-            return "no previous state artifact; initialized a new workflow database"
-        artifact = max(candidates, key=lambda item: item["created_at"])
-        archive, _ = request(
-            f"{API}/repos/{REPO}/actions/artifacts/{artifact['id']}/zip"
-        )
-        with zipfile.ZipFile(__import__("io").BytesIO(archive)) as zf:
-            names = zf.namelist()
-            db_entries = [n for n in names if n == "state.sqlite3" or n.endswith("/state.sqlite3")]
+        with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+            db_entries = [
+                name for name in zf.namelist()
+                if name == "state.sqlite3" or name.endswith("/state.sqlite3")
+            ]
             if len(db_entries) != 1:
-                raise RuntimeError("state artifact has no unique state.sqlite3")
+                raise RuntimeError(
+                    f"artifact {artifact['id']} must contain exactly one state.sqlite3; "
+                    f"found {len(db_entries)}"
+                )
             DB.parent.mkdir(parents=True, exist_ok=True)
             DB.write_bytes(zf.read(db_entries[0]))
-        return f"restored state artifact {artifact['id']} created {artifact['created_at']}"
-    except urllib.error.HTTPError as exc:
-        raise RuntimeError(f"GitHub artifact restore failed: HTTP {exc.code}") from exc
+    except zipfile.BadZipFile as exc:
+        raise RuntimeError(
+            f"artifact {artifact['id']} download was not a valid ZIP archive"
+        ) from exc
+
+    # Refuse to run Maestro against corrupt or unrelated state.
+    try:
+        with sqlite3.connect(DB) as conn:
+            integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
+            if integrity != "ok":
+                raise RuntimeError(
+                    f"restored artifact {artifact['id']} has SQLite integrity failure: {integrity}"
+                )
+    except sqlite3.DatabaseError as exc:
+        DB.unlink(missing_ok=True)
+        raise RuntimeError(
+            f"restored artifact {artifact['id']} does not contain a readable SQLite database"
+        ) from exc
+    return f"restored and integrity-checked artifact {artifact['id']} ({artifact['created_at']})"
 
 
 def main() -> int:
@@ -102,11 +153,10 @@ def main() -> int:
         "issue_url": issue.get("html_url"),
         "run_id": os.environ.get("GITHUB_RUN_ID"),
     }
-    # Close/checkpoint WAL before artifact upload so the DB is self-contained.
     if DB.exists():
         with sqlite3.connect(DB) as conn:
             conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    OUT.write_text(json.dumps(result, indent=2) + "\n")
+    OUT.write_text(json.dumps(result, indent=2) + "\\n")
     print(json.dumps(result, indent=2))
     return proc.returncode
 
@@ -115,6 +165,6 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except Exception as exc:
-        OUT.write_text(json.dumps({"ok": False, "error": str(exc)}, indent=2) + "\n")
+        OUT.write_text(json.dumps({"ok": False, "error": str(exc)}, indent=2) + "\\n")
         print(f"maestro-worker: {exc}", file=sys.stderr)
         raise
