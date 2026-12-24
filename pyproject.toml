@@ -11,8 +11,12 @@ license = { text = "MIT" }
 dependencies = []
 readme = "README.md"
 
+[project.optional-dependencies]
+mcp = ["mcp>=1.0,<2"]
+
 [project.scripts]
 maestro = "maestro.cli:main"
+maestro-mcp = "maestro.mcp_server:main"
 
 [tool.setuptools]
 packages = ["maestro", "maestro.adapters"]

@@ -1,0 +1,50 @@
+{
+  "schema_version": 2,
+  "project_id": "quiet-path",
+  "task_id": "QP.MOMENTUM.TEST-RUNNER",
+  "title": "Make the project test runner discover and execute the full test suite",
+  "outcome": "One documented command runs every source-contract test and every Luau-backed test, reports skipped prerequisites distinctly, and returns nonzero on any failure.",
+  "baseline": {
+    "type": "artifact",
+    "ref": "the-quiet-path-deep-review-build.zip",
+    "version": "sha256:daef9e16694f316cab5fb95316dd7b56c91bd7f02107f4e24209d13ece63f181"
+  },
+  "stage": "MOMENTUM",
+  "owner": "BUILDER",
+  "reviewer": "INDEPENDENT_REVIEWER",
+  "scope": [
+    "Inspect tests/check.sh, tests/README.md, and all test scripts.",
+    "Ensure all six source-contract scripts are invoked by the canonical runner.",
+    "Make unittest discovery work or explicitly document and invoke the repository's nonstandard *_test.py naming.",
+    "Ensure Luau-backed bloom_test.py and stillness_test.py fail with a clear missing-tool message rather than IndexError when no interpreter is supplied.",
+    "Record tool versions and distinguish NOT RUN from PASS for Luau, Luau compile, Rojo, Luau LSP, and Roblox Studio checks."
+  ],
+  "exclusions": [
+    "Do not weaken or delete existing tests to obtain a green run.",
+    "Do not claim Roblox runtime or device verification from static source checks.",
+    "No production publishing or external asset acquisition."
+  ],
+  "dependencies": [
+    "QP.GROUND.GOVERNANCE-RESET",
+    "QP.GROUND.VERTICAL-SLICE",
+    "Canonical candidate re-grounded in the active Maestro workflow"
+  ],
+  "acceptance": [
+    "A clean checkout running the documented command executes every Python source-contract test.",
+    "A machine without Luau tools reports those tests as NOT RUN with an actionable diagnostic and a nonzero overall status where required.",
+    "A machine with pinned tools runs the Luau-backed tests, Luau compilation, Rojo sourcemap/build and Luau LSP analysis.",
+    "The runner's own regression tests prove that omitting a required test or tool cannot silently produce PASS.",
+    "Raw output, exit codes, tool versions and candidate SHA-256 are retained.",
+    "The exact candidate's current runner defect is reproduced and documented; task remains blocked until active Maestro workflow and candidate grounding are verified."
+  ],
+  "evidence_required": [
+    "Before/after candidate SHA-256",
+    "Test runner output showing each test discovered and executed",
+    "Missing-tool behaviour test",
+    "Pinned-tool verification logs",
+    "Independent review of the exact candidate",
+    "Reproduction results recorded in projects/quiet-path/MOMENTUM_EVIDENCE.md under Test-runner investigation — 2026-12-24"
+  ],
+  "risk": "R1",
+  "state": "BLOCKED"
+}

@@ -1,0 +1,62 @@
+{
+  "schema_version": 2,
+  "project_id": "quiet-path",
+  "task_id": "QP.GROUND.VERTICAL-SLICE",
+  "title": "Ground the first playable Valley–Ashram–Forest vertical slice",
+  "outcome": "A bounded, reproducible implementation increment with a continuous first journey, one meditation interaction, one seva interaction, one persistent world response and a verified save/rejoin path.",
+  "baseline": {
+    "type": "artifact",
+    "ref": "the-quiet-path-deep-review-build.zip",
+    "version": "sha256:daef9e16694f316cab5fb95316dd7b56c91bd7f02107f4e24209d13ece63f181"
+  },
+  "stage": "GROUNDING",
+  "owner": "ORCHESTRATOR",
+  "reviewer": "INDEPENDENT_REVIEWER",
+  "scope": [
+    "Inspect and freeze the current source baseline; record SHA-256 or Git SHA.",
+    "Establish a pinned, reproducible Luau and Rojo validation toolchain.",
+    "Design the continuous Valley–Ashram–Forest route and remove portal-menu feel from the first slice.",
+    "Specify and implement one meditation interaction with interruption-safe lifecycle.",
+    "Specify and implement courtyard sweeping with persistent, per-player environmental response.",
+    "Verify save/rejoin and fail-closed DataStore behaviour in a private development environment."
+  ],
+  "exclusions": [
+    "Do not build all six regions in parallel.",
+    "No XP, currency, spiritual score, streak, leaderboard, FOMO, paid powers or combat.",
+    "No production Roblox place or production DataStore access.",
+    "No publishing, public outreach, spending or asset licensing commitments.",
+    "No claim of independent review unless a distinct reviewer actually executes it."
+  ],
+  "dependencies": [
+    "QP.GROUND.GOVERNANCE-RESET",
+    "The Quiet Path Agent Build Handbook v2",
+    "Canonical immutable source baseline",
+    "Pinned Luau/Rojo toolchain",
+    "Private Roblox Studio development environment",
+    "DataStore failure-injection test plan"
+  ],
+  "acceptance": [
+    "Baseline is identified by immutable SHA-256 or Git commit SHA.",
+    "Reproducible build and test commands are recorded and run.",
+    "Valley–Ashram–Forest is one continuous navigable first slice, not a portal menu.",
+    "Meditation and seva have explicit server authority, interruption and persistence semantics.",
+    "A world change persists for the correct player across leave/rejoin and does not replay its first-time moment on restore.",
+    "Failed profile load cannot write defaults over existing data.",
+    "Two-client test shows private state isolation and no blocking/griefing.",
+    "Independent review of the exact candidate records all findings; absent independent reviewer means the gate remains BLOCKED.",
+    "Phase 0 owner/playtest gates are reported individually as PASS, FAIL or BLOCKED with evidence."
+  ],
+  "evidence_required": [
+    "SHA-256 or Git SHA for the candidate",
+    "Pinned toolchain version output",
+    "Build and test command logs",
+    "Luau unit/integration test results",
+    "Roblox Studio runtime evidence",
+    "DataStore failure and rejoin test evidence",
+    "Two-client isolation test evidence",
+    "Independent review record",
+    "Human playtest notes for the handbook's unprompted world-change gate"
+  ],
+  "risk": "R2",
+  "state": "BLOCKED"
+}

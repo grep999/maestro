@@ -1,0 +1,52 @@
+{
+  "schema_version": 2,
+  "project_id": "quiet-path",
+  "task_id": "QP.MOMENTUM.BLOOM-TRANSACTION",
+  "title": "Make bloom tending transactional and concurrency-safe",
+  "outcome": "A failed profile mutation cannot consume a bloom interaction; concurrent activations cannot double-award or corrupt shared interaction history.",
+  "baseline": {
+    "type": "artifact",
+    "ref": "the-quiet-path-deep-review-build.zip",
+    "version": "sha256:daef9e16694f316cab5fb95316dd7b56c91bd7f02107f4e24209d13ece63f181"
+  },
+  "stage": "MOMENTUM",
+  "owner": "BUILDER",
+  "reviewer": "INDEPENDENT_REVIEWER",
+  "scope": [
+    "Inspect BloomRules.lua, BloomService.lua, PlayerDataService.lua and the exact call graph before editing.",
+    "Replace mutation-during-evaluation with a proposal/commit contract for solitary and shared tending.",
+    "Serialize competing activations at the shared flower boundary without yielding while holding an unsafe lock.",
+    "Commit interaction history only after all required in-session profile mutations have been accepted.",
+    "Define partial-commit and disconnect semantics explicitly; do not imply DataStore durability when only session memory was updated.",
+    "Add deterministic regression tests for failed updates, retry, duplicate activation, simultaneous activation, two-player shared tending and player removal."
+  ],
+  "exclusions": [
+    "No new bloom mechanics, currencies, counters or UI.",
+    "No change to the spiritual meaning or cadence of tending.",
+    "No production DataStore access or publishing.",
+    "No claim of durable persistence based solely on PlayerDataService.update returning true."
+  ],
+  "dependencies": [
+    "QP.GROUND.GOVERNANCE-RESET",
+    "QP.GROUND.VERTICAL-SLICE",
+    "Canonical candidate re-grounded in the active Maestro workflow"
+  ],
+  "acceptance": [
+    "A rejected or failed profile update leaves interaction history unchanged and permits a valid retry.",
+    "Two simultaneous activations cannot both consume the same one-time interaction or award duplicate gains.",
+    "A player disconnect during activation cannot leave shared history committed without the corresponding accepted profile mutation.",
+    "Shared tending remains correct when two players activate near-simultaneously.",
+    "Tests cover both solitary and shared paths and fail against the original implementation.",
+    "All test commands, versions, exit codes and raw logs are recorded against the resulting candidate hash.",
+    "Independent reviewer examines the exact candidate and test evidence; absent reviewer means MASTERY remains BLOCKED."
+  ],
+  "evidence_required": [
+    "Before/after candidate SHA-256",
+    "Reproduction test demonstrating the original failure",
+    "Regression test logs for failure, retry and concurrency cases",
+    "Source diff and call-graph notes",
+    "Independent review record"
+  ],
+  "risk": "R1",
+  "state": "BLOCKED"
+}
