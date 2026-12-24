@@ -6,6 +6,7 @@ transition guards and append-only event chain remain authoritative.
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from typing import Any
 
 from .engine import Maestro, WorkflowError
@@ -15,7 +16,10 @@ class Connector:
     """Small API surface for MCP/agent clients; no direct SQL writes."""
 
     def __init__(self, database: str):
-        self.engine = Maestro(database)
+        path = Path(database).expanduser()
+        if not path.is_file():
+            raise WorkflowError(f"Maestro database does not exist: {path}")
+        self.engine = Maestro(str(path))
 
     def snapshot(self, workflow_id: str) -> dict[str, Any]:
         workflow = self.engine.get(workflow_id)
@@ -41,7 +45,7 @@ class Connector:
         while True:
             # Re-read the authoritative append-only log on each poll. The caller
             # resumes from the returned cursor, so reconnects do not lose events.
-            rows = [e for e in self.engine.events(workflow_id) if e["seq"] > after_seq]
+            rows = self.engine.events_after(workflow_id, after_seq, limit=500)
             if rows or time.monotonic() >= deadline:
                 break
             time.sleep(min(0.25, max(0, deadline - time.monotonic())))
