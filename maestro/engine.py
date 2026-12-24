@@ -921,6 +921,31 @@ class Maestro:
             )
         return {"id": iid, "status": status, "workflow_revision": r["revision"]}
 
+    def events_after(self, wid: str, after_seq: int = 0, limit: int = 500) -> list[dict]:
+        """Read a bounded page of events after a global sequence cursor."""
+        if not isinstance(after_seq, int) or isinstance(after_seq, bool) or after_seq < 0:
+            raise WorkflowError("after_seq must be a non-negative integer")
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 5000:
+            raise WorkflowError("limit must be an integer between 1 and 5000")
+        with self._db(readonly=True) as db:
+            rows = db.execute(
+                "SELECT * FROM events WHERE workflow_id=? AND seq>? ORDER BY seq ASC LIMIT ?",
+                (wid, after_seq, limit),
+            ).fetchall()
+        return [
+            {
+                "seq": r["seq"],
+                "revision": r["revision"],
+                "type": r["event_type"],
+                "from": r["from_stage"],
+                "to": r["to_stage"],
+                "actor": r["actor"],
+                "payload": json.loads(r["payload"]),
+                "created_at": r["created_at"],
+            }
+            for r in rows
+        ]
+
     def work_items(self, wid: str) -> list[dict]:
         with self._db(readonly=True) as db:
             rows = db.execute(
