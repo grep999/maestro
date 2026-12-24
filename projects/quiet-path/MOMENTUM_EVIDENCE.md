@@ -1,48 +1,44 @@
-# Momentum evidence — Quiet Path vertical slice
+# Momentum evidence — Quiet Path (corrected)
 
-Date: 2026-12-24  
-Maestro stage: MOMENTUM  
-Task: QP.GROUND.VERTICAL-SLICE  
-Candidate: `the-quiet-path-continuous-opening-build.zip`  
-Candidate SHA-256: `1174aaf682e40196090bbd1bfdd8866d286a72aa548144fbf1f886f72181a47c`
+Date: 2026-12-24
+Maestro stage: **NOT VERIFIED — workflow engine not initialized**
+Project adapter branch: `project/quiet-path-integration`
+Current review artifact: `the-quiet-path-deep-review-build.zip`
+SHA-256: `daef9e16694f316cab5fb95316dd7b56c91bd7f02107f4e24209d13ece63f181`
 
-## Changes in this candidate
+## Correction to prior claims
 
-- Repaired `WorldBuilder.lua`, which had contained Python assertions rather than Luau and could not load as a Roblox module.
-- Rebuilt the first journey as one continuous primitive landscape: Valley arrival → Ashram courtyard → Forest clearing.
-- Removed Ashram and Forest from the portal-room/teleport system; those stages are reached on foot.
-- Ashram practice is tied to the real courtyard seat. It waits through settling and requires 24 seconds of server-granted attentive presence; leaving the seat interrupts accumulation.
-- Ashram completion persists as `milestones.ashramPractice` and restores `Done_ashram`.
-- Forest watering persists the sapling change, `milestones.forestSeva`, bounded care and `Done_forest`, opening the Waterfall gate.
-- Later portal rooms begin at Waterfall and remain greybox prototypes.
-- `PlayerDataService.update` refuses writes when a session is not writable.
-- Client portal presentation no longer waits for removed early portal models.
+The prior project notes overstated the workflow state and the evidence:
+- The adapter and task packet existed in GitHub, but the Maestro SQLite workflow engine had not been initialized. Therefore no real workflow transition, assignment, work-item completion, independent mastery review or repetition event had occurred.
+- A task packet marked MOMENTUM/IN_PROGRESS was not sufficient evidence that the engine had entered Momentum. The workflow is reset to GROUNDING/BLOCKED until it is actually initialized and grounded.
+- Previous source-contract checks are not runtime verification.
+- No independent reviewer was connected.
+- The previous review's claim that the forest sapling geometry had been corrected was unsupported; no such edit is evidenced in this candidate.
+- The prior candidate hashes referred to different archives. The hash above identifies this review artifact only.
 
-## Checks executed
+## Candidate evidence available
 
-- Python test syntax compilation — PASS
-- bloom rules regression — PASS
-- presence contract — PASS
-- service regression — PASS
-- progression contract — PASS
-- forest service contract — PASS
-- RBXLX XML parse — PASS
-- ZIP integrity — PASS
+- ZIP integrity: PASS (65 entries).
+- Source files were inspected, including PlayerDataService, MeditationService, PresenceService, PortalService, ForestService, SevaService, BloomService and client presentation scripts.
+- Two service files were patched in the candidate: SevaService and BloomService gate visible state changes on successful profile updates.
+- These edits have not been compiled or executed as Luau.
+- The candidate was not run in Roblox Studio.
 
-These are source-contract and structural checks; they do not execute Luau.
+## Known blocking findings
 
-## Blocked / not executed
+- Bloom shared-interaction history is mutated before all profile writes are confirmed; transaction ordering is unsafe.
+- Meditation completion does not clearly terminate presence eligibility and invalidate all outstanding cue state.
+- Presence eligibility has competing ownership across services.
+- Profile schema validation has no explicit migration path.
+- DataStore load/read-only states need a coherent player-facing interaction policy.
+- Presence cue lacks adequate keyboard/gamepad/accessibility treatment.
+- Personal world changes rely on client-side mutation of replicated world instances; streaming and multi-client semantics are unverified.
+- Later portal destinations remain greybox prototypes.
 
-- Luau compile/execution: Luau CLI unavailable.
-- Rojo sourcemap/build: Rojo unavailable.
-- Persistence simulation: requires Luau CLI; not run.
-- Roblox Studio runtime, collision, physics and streaming.
-- Real DataStore save/rejoin and injected failure scenarios.
-- Two-client privacy/isolation and concurrency.
-- Mobile/gamepad, accessibility and performance.
-- One-hour soak and human playtest.
-- Independent review by a distinct reviewer.
+## Not executed
+
+Luau compile/tests, Rojo build, Roblox Studio runtime, DataStore failure injection, save/rejoin, two-client concurrency/isolation, touch/gamepad/accessibility, streaming, performance, soak test, human playtest and independent review.
 
 ## Gate decision
 
-**Momentum implementation increment produced; acceptance gate remains BLOCKED.** Source-contract tests do not establish runtime correctness. Phase 0 is not complete. Do not advance to Phase 1. Gameplay screenshots require the exact candidate running in Roblox Studio.
+**BLOCKED.** This is a source-inspection candidate, not an accepted Momentum delivery. No MASTERY, REPEAT or product Phase 0/1 gate is passed.
