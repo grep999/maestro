@@ -8,6 +8,6 @@ Project code, product identity, canonical backlog, domain documentation and evid
 
 ## Active adapters
 
-- [The Quiet Path](quiet-path/PROJECT.md) — Roblox contemplative exploration game; current grounding packet and quality gates are in the adapter directory.
+- [The Quiet Path](quiet-path/PROJECT.md) — Roblox contemplative exploration game. Its mandatory lifecycle and evidence policy are in [FLOW_CONTROL.md](quiet-path/FLOW_CONTROL.md); current grounding and quality gates are in the adapter directory.
 
 Start new adapters with [PROJECT_ADAPTER_TEMPLATE.md](PROJECT_ADAPTER_TEMPLATE.md).
