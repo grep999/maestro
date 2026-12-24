@@ -1,0 +1,93 @@
+name: Maestro issue command
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+concurrency:
+  group: maestro-state-ledger
+  cancel-in-progress: false
+
+jobs:
+  execute:
+    if: github.event.label.name == 'maestro:run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Authorize command issuer
+        env:
+          ASSOCIATION: ${{ github.event.issue.author_association }}
+        run: |
+          case "$ASSOCIATION" in
+            OWNER|MEMBER|COLLABORATOR) ;;
+            *) echo "Issue author is not authorized to dispatch Maestro." >&2; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+
+      - name: Install Maestro
+        run: python -m pip install -e .
+
+      - name: Execute allow-listed Maestro command
+        id: maestro
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/github_actions_worker.py
+
+      - name: Upload durable Maestro database and result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: maestro-state
+          path: |
+            .maestro/state.sqlite3
+            maestro-result.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Return result to requesting issue
+        if: always()
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require('fs');
+            const path = 'maestro-result.json';
+            const result = fs.existsSync(path)
+              ? JSON.parse(fs.readFileSync(path, 'utf8'))
+              : {ok: false, error: 'Worker produced no result file.'};
+            const run = process.env.GITHUB_SERVER_URL + '/' +
+              process.env.GITHUB_REPOSITORY + '/actions/runs/' + process.env.GITHUB_RUN_ID;
+            const body = [
+              '## Maestro execution result',
+              '',
+              result.ok ? '**Command completed successfully.**' : '**Command failed or was blocked.**',
+              '',
+              '`' + (result.command || 'unknown') + ' ' + (result.args || []).join(' ') + '`',
+              '',
+              'Run: ' + run,
+              'State: ' + (result.state_restore || 'not restored'),
+              '',
+              '### Output',
+              '```json',
+              JSON.stringify(result, null, 2).slice(0, 12000),
+              '```',
+              '',
+              'The updated SQLite state and result are attached to this run as the `maestro-state` artifact.'
+            ].join('\n');
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body
+            });
