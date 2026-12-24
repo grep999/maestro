@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Validate packet contracts
         run: python3 scripts/validate_contracts.py
+      - name: Install MCP connector extra
+        run: python3 -m pip install -e '.[mcp]'
       - name: Run workflow engine tests
         run: python3 -m unittest discover -s tests -v
       - name: Compile runtime
