@@ -1,53 +1,41 @@
 # The Quiet Path — Grounding packet
 
-Project: `quiet-path`  
-Cycle: 1 (initial Maestro adoption)  
-Status: GROUNDED FOR REMEDIATION; not approved to enter the next product phase  
-Baseline artifact: `the-quiet-path-progression-build.zip`  
-Baseline identity: local ZIP artifact; no Git SHA is asserted.
+Project: `quiet-path`
+Cycle: governance reset
+Status: **BLOCKED — engine workflow not initialized**
+Candidate under review: `the-quiet-path-deep-review-build.zip`
+Candidate SHA-256: `daef9e16694f316cab5fb95316dd7b56c91bd7f02107f4e24209d13ece63f181`
 
 ## Purpose
 
-Establish one coherent, evidence-backed implementation increment that converts the current progression-oriented greybox into a playable first vertical slice without expanding scope prematurely.
+Re-establish a truthful, controlled first vertical-slice workflow. The handbook, Maestro engine, task packets and candidate evidence must agree before further implementation is represented as governed work.
 
-## Baseline facts
+## Grounded facts
 
-1. The source package has a six-region ordered progression definition.
-2. Milestone persistence is wired through the profile's milestone map.
-3. Four Python checks passed: BloomRules regression, Presence contract, service regression and progression contract.
-4. JSON, place XML and ZIP integrity checks passed.
-5. Luau compile/type checking, Rojo build, Roblox Studio execution, DataStore failure injection, multiplayer and device/performance validation remain unverified.
-6. The regions are still mostly shared greybox chambers. Their distinct interactions and world responses are not implemented as a complete player journey.
+1. The Maestro repository contains a durable SQLite state machine with GROUNDING, MOMENTUM, MASTERY and REPETITION stages, revision checks, append-only hash-chained events, task/work-item and assignment support.
+2. The Quiet Path branch contains a project adapter and task packets, but no verified SQLite workflow ID or event history has been recorded.
+3. Therefore the project has not yet been proven to be running through Maestro. The adapter is documentation/configuration, not an engine execution.
+4. The current review candidate is identified by the SHA-256 above. It has not been compiled or run in Roblox Studio.
+5. The source review identifies blocking lifecycle, transaction, persistence and accessibility risks. Details are in `MOMENTUM_EVIDENCE.md`.
 
-## Constraints
+## Blocking dependencies
 
-- The Quiet Path Agent Build Handbook v2 is binding.
-- Freeze expansion to all six regions until the first vertical slice is coherent.
-- Do not use a simulated Python mirror or source-text assertion as a substitute for executing Luau.
-- Do not treat an unconnected role-played reviewer as independent review.
-- No public place, production DataStore or release action.
+- Initialize Maestro against an explicit project-scoped SQLite database.
+- Start the Quiet Path workflow and record its workflow ID, revision and event chain.
+- Submit a complete grounding packet to the engine and satisfy all grounding work items.
+- Confirm the source baseline, toolchain and exact private Studio environment.
+- Create dependency-linked work items for the P1 mechanics and verification tasks.
+- Ensure a genuinely distinct reviewer is available before MASTERY; otherwise leave it BLOCKED.
 
-## Dependencies and unresolved facts
+## Acceptance
 
-- A reproducible Luau/Rojo toolchain and exact versions must be selected and recorded.
-- The project needs a canonical source-control repository/branch or an explicit owner decision to continue from local ZIP snapshots.
-- Roblox Studio and a private development place are required for runtime gates.
-- Human device testing and tradition/safety review remain owner-coordinated gates.
-
-## Acceptance for this grounding cycle
-
-- A single source baseline is identified by immutable Git SHA or SHA-256 artifact hash.
-- Toolchain and test commands are reproducible.
-- The first vertical slice is bounded to Valley → Ashram → Forest, not six parallel chambers.
-- Each interaction has written purpose, server/client ownership, persistence semantics, interruption behaviour and acceptance tests.
-- All existing known data-loss, lifecycle, progression and access-control risks are either fixed or explicitly blocked with evidence.
-- An independent reviewer examines the exact candidate and returns findings; if unavailable, MASTERY remains BLOCKED.
-- No Phase 1 gate is declared passed merely because static checks pass.
+- Maestro `show`, `events` and `verify` demonstrate a real workflow and intact event chain.
+- Workflow stage and project adapter state agree.
+- Current baseline identity is consistent across task, evidence and adapter.
+- Every code change is bound to an active work item and candidate hash.
+- Missing Studio, device, human or independent-review evidence remains BLOCKED.
+- Phase 0 remains OPEN until its own handbook gates pass.
 
 ## Next increment
 
-Ground and implement one integrated Valley → Ashram → Forest vertical slice: a navigable continuous landscape, one seated stillness interaction, the courtyard seva interaction, one persistent environmental response, and an end-to-end save/rejoin path. Keep all other regions as inaccessible placeholders until the slice passes.
-
-## Phase gate
-
-Phase 0 remains open until the handbook's owner/tooling, save/load, world-change and playtest gates are met. In particular, do not claim the 3-of-5 unprompted world-change playtest or save/rejoin gate without actual human/runtime evidence.
+Initialize and ground the Maestro workflow. Do not start another code patch or expand gameplay until this grounding gate is accepted.
