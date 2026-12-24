@@ -23,6 +23,12 @@ class ConnectorTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_connector_refuses_to_create_a_missing_database(self):
+        missing = str(Path(self.tmp.name) / "missing.sqlite3")
+        with self.assertRaises(WorkflowError):
+            Connector(missing)
+        self.assertFalse(Path(missing).exists())
+
     def test_snapshot_contains_live_state_and_chain(self):
         result = self.connector.snapshot(self.wid)
         self.assertEqual(result["workflow"]["id"], self.wid)
@@ -35,6 +41,17 @@ class ConnectorTests(unittest.TestCase):
         second = self.connector.events(self.wid, first["next_after_seq"])
         self.assertEqual(second["events"], [])
         self.assertEqual(second["next_after_seq"], first["next_after_seq"])
+
+    def test_event_cursor_reads_only_later_events(self):
+        before = self.connector.events(self.wid)
+        self.engine.ground(self.wid, self.engine.get(self.wid)["revision"], {
+            "purpose": "test", "sources": ["test:source"], "constraints": [],
+            "dependencies": [], "risks": [], "acceptance": ["event visible"],
+            "next_increment": "test", "baseline_ref": "test:baseline",
+        })
+        after = self.connector.events(self.wid, before["next_after_seq"])
+        self.assertTrue(after["events"])
+        self.assertGreater(after["events"][0]["seq"], before["next_after_seq"])
 
     def test_event_wait_is_bounded(self):
         with self.assertRaises(WorkflowError):
