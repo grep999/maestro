@@ -71,7 +71,6 @@ def main() -> int:
     event_path = Path(os.environ["GITHUB_EVENT_PATH"])
     event = json.loads(event_path.read_text())
     issue = event.get("issue", {})
-    association = event.get("sender", {}).get("type", "")
     author_association = issue.get("author_association", "")
     if author_association not in {"OWNER", "MEMBER", "COLLABORATOR"}:
         raise RuntimeError("only repository owners, members or collaborators may dispatch Maestro")
@@ -85,8 +84,6 @@ def main() -> int:
         raise RuntimeError("command is not allow-listed or args is not a string array")
     if any(x == "--db" or x.startswith("--db=") for x in args):
         raise RuntimeError("database path override is forbidden")
-    if command in {"adapters", "list", "verify"} and args and command != "list":
-        raise RuntimeError(f"{command} does not accept positional arguments here")
 
     restore_note = restore_state()
     DB.parent.mkdir(parents=True, exist_ok=True)
