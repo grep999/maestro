@@ -39,11 +39,11 @@ The current source is a local Rojo-compatible package, not yet a verified GitHub
 ## Current grounded state
 
 - The project has a Roblox/Luau modular source package and a place XML.
-- A six-region progression contract and milestone persistence path have been added to the latest package.
-- Four Python regression/source-contract checks, JSON parse, XML parse and ZIP integrity passed for that package.
+- The opening Valley–Ashram–Forest route is one continuous walkable landscape; Ashram and Forest no longer use teleport rooms. Later portal rooms begin at Waterfall, gated by Ashram practice and Forest seva.
+- Five Python regression/source-contract checks, Python test syntax compilation, RBXLX XML parse and ZIP integrity passed for the current candidate.
 - Luau compilation, Rojo build, Roblox Studio runtime, DataStore fault injection, two-client, mobile/gamepad, streaming and performance checks have NOT been run.
-- The six regions are still greybox chambers with substantially shared interaction; this is not content complete.
-- The latest package is a local artifact; the Maestro repository does not yet contain the game source.
+- The first three areas are primitive-part greybox; Waterfall/Lake/Cave/Summit remain isolated later-stage chamber prototypes. This is not content complete.
+- Current local candidate SHA-256: `1174aaf682e40196090bbd1bfdd8866d286a72aa548144fbf1f886f72181a47c`. The Maestro repository tracks the adapter and evidence, not the game source.
 
 ## Workflow rule
 
