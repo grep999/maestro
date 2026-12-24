@@ -89,3 +89,16 @@ Disposition: confirms `QP.MOMENTUM.TEST-RUNNER` is a valid, reproducible blocker
 ### Current decision
 
 GROUNDING remains **BLOCKED**. The archive identity and four task-packet contracts are now independently rechecked. The immediate blocker is operational access to the user's existing Maestro installation/database and a full source checkout in the governed workspace. Do not initialize a second unrelated database or edit source outside the workflow. Once the actual Maestro workspace is available, inspect its existing Quiet Path workflow before creating anything; if none exists, initialize one there, record its ID/revision/event chain, and submit the grounding packet.
+
+
+## Candidate re-grounding — world art pass (2026-12-24)
+
+- Derivative source archive: `the-quiet-path-world-art-pass.zip`
+- SHA-256: `47ad4c0cc0d99a2381766f6d14b4436e0ed057f6f10fbed02d86293e1d074a00`
+- `unzip -t`: PASS (no archive errors).
+- Embedded `TheQuietPath.rbxlx` SHA-256: `b20661d163f290518e20a567ebfae400fe9f0ef9b4f2e3ae93f7076eae0d5fd2`; provenance relative to the changed source is not established, so this is not Rojo build evidence.
+- The archive includes the world art source-contract test and the earlier seven-test source-contract execution record. These are source-level checks only; no Luau compile, Rojo build, Roblox Studio runtime or visual inspection is evidenced.
+- Inspection of `state/STATUS.md` found a contradictory claim that Maestro is at MOMENTUM. This conflicts with the active project adapter, GROUNDING packet and FLOW_CONTROL, which state that no SQLite workflow ID/revision/event chain exists. The live engine state takes precedence; until it is inspected, the workflow remains BLOCKED at GROUNDING.
+- The artifact includes generated `__pycache__` files and should be cleaned in a future candidate.
+
+No implementation work was started: the live Maestro CLI/database and the complete governed checkout are absent from this execution environment. FLOW_CONTROL prohibits editing source outside a registered, active work item.
