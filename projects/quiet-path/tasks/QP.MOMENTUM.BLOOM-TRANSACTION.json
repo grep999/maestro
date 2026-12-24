@@ -10,7 +10,7 @@
     "version": "sha256:daef9e16694f316cab5fb95316dd7b56c91bd7f02107f4e24209d13ece63f181"
   },
   "stage": "MOMENTUM",
-  "owner": "ENGINEER",
+  "owner": "BUILDER",
   "reviewer": "INDEPENDENT_REVIEWER",
   "scope": [
     "Inspect BloomRules.lua, BloomService.lua, PlayerDataService.lua and the exact call graph before editing.",
