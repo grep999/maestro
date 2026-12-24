@@ -6,8 +6,8 @@
   "outcome": "A bounded and reproducible implementation increment with a continuous first journey, one meditation interaction, one seva interaction, one persistent world response and a verified save/rejoin path.",
   "baseline": {
     "type": "artifact",
-    "ref": "the-quiet-path-progression-build.zip",
-    "version": "sha256:6e56dc4528757e8c3e6c340aa8b569f77ea444f7f7adb4139f961a550ab5787c"
+    "ref": "the-quiet-path-continuous-opening-build.zip",
+    "version": "sha256:1174aaf682e40196090bbd1bfdd8866d286a72aa548144fbf1f886f72181a47c"
   },
   "stage": "MOMENTUM",
   "owner": "ORCHESTRATOR",
@@ -33,7 +33,7 @@
     "Pinned Luau/Rojo toolchain",
     "Private Roblox Studio development environment",
     "DataStore failure-injection test plan",
-    "Candidate artifact: the-quiet-path-momentum-build.zip (SHA-256 93e616593cd8eb95c6877a68224f164fc2afb334e329787c912f36ca999da227)"
+    "Candidate artifact: the-quiet-path-continuous-opening-build.zip (SHA-256 1174aaf682e40196090bbd1bfdd8866d286a72aa548144fbf1f886f72181a47c)"
   ],
   "acceptance": [
     "Baseline is identified by immutable SHA-256 or Git commit SHA.",
