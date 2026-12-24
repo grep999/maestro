@@ -42,3 +42,37 @@ Luau compile/tests, Rojo build, Roblox Studio runtime, DataStore failure injecti
 ## Gate decision
 
 **BLOCKED.** This is a source-inspection candidate, not an accepted Momentum delivery. No MASTERY, REPEAT or product Phase 0/1 gate is passed.
+
+
+## Test-runner investigation — 2026-12-24 (exact candidate rechecked)
+
+Candidate archive SHA-256:
+`daef9e16694f316cab5fb95316dd7b56c91bd7f02107f4e24209d13ece63f181`
+
+The archive was extracted to an isolated temporary directory and the checked-in commands/scripts were read and invoked there. Results:
+
+| Check | Result | Evidence |
+|---|---|---|
+| `tests/bloom_rules_regression_test.py` | PASS | exits 0 |
+| `tests/forest_service_contract_test.py` | PASS | exits 0 |
+| `tests/presence_contract_test.py` | PASS | exits 0 |
+| `tests/progression_contract_test.py` | PASS | exits 0 |
+| `tests/responsive_mechanics_contract_test.py` | PASS | exits 0 |
+| `tests/service_regression_test.py` | PASS | exits 0 |
+| `tests/bloom_test.py` without Luau argument | FAIL | `IndexError: list index out of range` at `sys.argv[1]` |
+| `tests/stillness_test.py` without Luau argument | FAIL | `IndexError: list index out of range` at `sys.argv[1]` |
+| `python3 -m unittest discover -s tests -v` | NOT A VALID SUITE RUN | naming pattern `test*.py` discovers none of the `*_test.py` scripts |
+| `tests/check.sh` | INCOMPLETE | runs compile/Rojo/LSP then only `presence_contract_test.py`, Luau tests and persistence_sim; omits the other five source-contract scripts |
+| Luau/Rojo/LSP toolchain | NOT RUN | no toolchain directory or binaries available in this environment |
+| Roblox Studio | NOT RUN | no Studio runtime available |
+
+Important correction: six standalone source-contract scripts pass when explicitly invoked, but the canonical `tests/check.sh` does **not** run all six. Therefore the earlier shorthand “six checks pass” must not be interpreted as a passing canonical suite. No Luau-backed test result is PASS.
+
+Reproduction:
+1. Extract the exact archive above.
+2. Run each of the six source-contract scripts directly; each exits 0.
+3. Run `python3 tests/bloom_test.py` and `python3 tests/stillness_test.py` without arguments; each exits 1 with the missing-argument IndexError.
+4. Read `tests/check.sh`; only the presence source-contract script is called directly.
+5. Run `python3 -m unittest discover -s tests -v`; this naming pattern discovers zero tests.
+
+Disposition: confirms `QP.MOMENTUM.TEST-RUNNER` is a valid, reproducible blocker. It does not authorize source edits because the active Maestro workflow and candidate grounding remain unverified.
