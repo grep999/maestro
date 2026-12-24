@@ -39,26 +39,12 @@ Python 3.10+, zero runtime dependencies. Default DB: `.maestro/state.sqlite3`.
 ## Coding out of the box
 
 ```bash
-# Ground a workflow in the current git repo
 maestro coding-start my-app "Add /health" "Expose /health with unit tests" --risk R1
-
-# Move to delivery and seed standard work items
 maestro begin-momentum <WORKFLOW_ID> --revision <N>
 maestro coding-seed-work <WORKFLOW_ID> --revision <N>
-
-# List agent adapters / probe health
 maestro adapters
 maestro adapter-health --name echo
-
-# Run deterministic gates (VERIFIED evidence with log hashes)
 maestro run-checks --workspace . --preset python
-
-# Full lifecycle still works via explicit packets
-maestro ground <ID> examples/coding/grounding.feature.json --revision 0
-maestro deliver <ID> examples/coding/momentum.feature.json --revision <N>
-maestro submit-mastery <ID> --revision <N>
-maestro review <ID> PASS --revision <N> --evidence '["review:ok"]' --actor reviewer-bot
-maestro learn <ID> examples/coding/repetition.feature.json --revision <N>
 ```
 
 See [docs/coding/OUT_OF_THE_BOX.md](docs/coding/OUT_OF_THE_BOX.md) for the full path.
@@ -88,7 +74,7 @@ maestro/
   cli.py
 ```
 
-## Adapter protocol (agent-agnostic)
+## Adapter protocol
 
 ```python
 capabilities() → AdapterCapability
@@ -137,11 +123,17 @@ The engine persists workflow state and specialist dispatch packets; it does not
 claim to launch independent AI agents by itself. Execution adapters must be
 explicitly configured, permissioned, and observable.
 
-## License
-
-MIT
-
-
 ## Live agent connector
 
-Maestro exposes its durable workflow state and event loop to MCP-capable agents. Install the optional connector with `python3 -m pip install -e '.[mcp]'`, then run `maestro-mcp --db /absolute/path/to/.maestro/state.sqlite3 --transport stdio`. The connector provides resumable event polling, workflow snapshots, and revision-guarded work-item/assignment transitions. See [docs/MCP_CONNECTOR.md](docs/MCP_CONNECTOR.md) for client setup and security boundaries.
+Maestro exposes its durable workflow state and event loop to MCP-capable agents.
+Install the optional connector with `python3 -m pip install -e '.[mcp]'`, then run
+`maestro-mcp --db /absolute/path/to/.maestro/state.sqlite3 --transport stdio`.
+See [docs/MCP_CONNECTOR.md](docs/MCP_CONNECTOR.md).
+
+## ChatGPT + GitHub + Maestro
+
+The intended closed loop is ChatGPT → Maestro → GitHub / Actions → ChatGPT → Maestro.
+ChatGPT orchestrates; Maestro owns workflow state and guarded transitions; GitHub
+owns code, pull requests and CI evidence. The operating protocol, evidence contract
+and connection requirements are documented in
+[docs/CHATGPT_GITHUB_MAESTRO_LOOP.md](docs/CHATGPT_GITHUB_MAESTRO_LOOP.md).
