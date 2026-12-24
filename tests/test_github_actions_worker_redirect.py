@@ -1,6 +1,8 @@
 """Regression tests for GitHub artifact redirect credential handling."""
 import importlib.util
 import os
+import sqlite3
+import tempfile
 import unittest
 from pathlib import Path
 from urllib.request import Request
@@ -14,6 +16,30 @@ spec = importlib.util.spec_from_file_location(
 )
 worker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(worker)
+
+
+class RestoreDatabaseSafetyTests(unittest.TestCase):
+    def test_invalid_download_does_not_replace_existing_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "state.sqlite3"
+            destination.write_bytes(b"known-good-state")
+            with self.assertRaises(RuntimeError):
+                worker._install_database_bytes(b"not-a-sqlite-database", destination, 42)
+            self.assertEqual(destination.read_bytes(), b"known-good-state")
+            self.assertFalse(destination.with_name(destination.name + ".restore.tmp").exists())
+
+    def test_valid_download_replaces_state_atomically(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source.sqlite3"
+            destination = Path(directory) / "state.sqlite3"
+            with sqlite3.connect(source) as conn:
+                conn.execute("CREATE TABLE state (value TEXT)")
+                conn.execute("INSERT INTO state VALUES ('valid')")
+            destination.write_bytes(b"old-state")
+            worker._install_database_bytes(source.read_bytes(), destination, 43)
+            with sqlite3.connect(destination) as conn:
+                self.assertEqual(conn.execute("SELECT value FROM state").fetchone()[0], "valid")
+            self.assertFalse(destination.with_name(destination.name + ".restore.tmp").exists())
 
 
 class SafeRedirectTests(unittest.TestCase):
