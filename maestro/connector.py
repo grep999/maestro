@@ -35,6 +35,7 @@ class Connector:
             raise WorkflowError("wait_seconds must be numeric")
         if not 0 <= wait_seconds <= 25:
             raise WorkflowError("wait_seconds must be between 0 and 25")
+        self.engine.get(workflow_id)  # fail closed for unknown workflow IDs
         deadline = time.monotonic() + wait_seconds
         rows = []
         while True:
