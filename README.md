@@ -140,3 +140,8 @@ explicitly configured, permissioned, and observable.
 ## License
 
 MIT
+
+
+## Live agent connector
+
+Maestro exposes its durable workflow state and event loop to MCP-capable agents. Install the optional connector with `python3 -m pip install -e '.[mcp]'`, then run `maestro-mcp --db /absolute/path/to/.maestro/state.sqlite3 --transport stdio`. The connector provides resumable event polling, workflow snapshots, and revision-guarded work-item/assignment transitions. See [docs/MCP_CONNECTOR.md](docs/MCP_CONNECTOR.md) for client setup and security boundaries.
