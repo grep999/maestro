@@ -13,6 +13,7 @@ Build a quiet, beautiful Roblox mountain journey in which the player experiences
 ## Source of truth
 
 - Product, tradition, safety and owner boundaries: The Quiet Path Agent Build Handbook v2.
+- Delivery order and execution instructions: `RUNBOOK.md` (mandatory input for every Maestro cycle).
 - Workflow engine, stage transitions, work items, assignments and append-only event history: Maestro SQLite state machine.
 - Task contracts: Maestro task schema v2.
 - Current source candidate for this governance reset: `the-quiet-path-deep-review-build.zip`, SHA-256 `daef9e16694f316cab5fb95316dd7b56c91bd7f02107f4e24209d13ece63f181`.
