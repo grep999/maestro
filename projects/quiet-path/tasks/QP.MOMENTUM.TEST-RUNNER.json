@@ -34,14 +34,16 @@
     "A machine without Luau tools reports those tests as NOT RUN with an actionable diagnostic and a nonzero overall status where required.",
     "A machine with pinned tools runs the Luau-backed tests, Luau compilation, Rojo sourcemap/build and Luau LSP analysis.",
     "The runner's own regression tests prove that omitting a required test or tool cannot silently produce PASS.",
-    "Raw output, exit codes, tool versions and candidate SHA-256 are retained."
+    "Raw output, exit codes, tool versions and candidate SHA-256 are retained.",
+    "The exact candidate's current runner defect is reproduced and documented; task remains blocked until active Maestro workflow and candidate grounding are verified."
   ],
   "evidence_required": [
     "Before/after candidate SHA-256",
     "Test runner output showing each test discovered and executed",
     "Missing-tool behaviour test",
     "Pinned-tool verification logs",
-    "Independent review of the exact candidate"
+    "Independent review of the exact candidate",
+    "Reproduction results recorded in projects/quiet-path/MOMENTUM_EVIDENCE.md under Test-runner investigation — 2026-12-24"
   ],
   "risk": "R1",
   "state": "BLOCKED"
