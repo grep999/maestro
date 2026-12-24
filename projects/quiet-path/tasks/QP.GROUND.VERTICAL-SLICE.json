@@ -1,62 +1,49 @@
 {
   "schema_version": 2,
   "project_id": "quiet-path",
-  "task_id": "QP.GROUND.VERTICAL-SLICE",
-  "title": "Ground the first playable Valley–Ashram–Forest vertical slice",
-  "outcome": "A bounded and reproducible implementation increment with a continuous first journey, one meditation interaction, one seva interaction, one persistent world response and a verified save/rejoin path.",
+  "task_id": "QP.GROUND.GOVERNANCE-RESET",
+  "title": "Re-ground Quiet Path and enforce Maestro evidence lifecycle",
+  "outcome": "Restore one truthful, candidate-bound workflow; prevent untracked implementation and unsupported quality claims.",
   "baseline": {
     "type": "artifact",
-    "ref": "the-quiet-path-continuous-opening-build.zip",
-    "version": "sha256:1174aaf682e40196090bbd1bfdd8866d286a72aa548144fbf1f886f72181a47c"
+    "ref": "the-quiet-path-deep-review-build.zip",
+    "version": "sha256:daef9e16694f316cab5fb95316dd7b56c91bd7f02107f4e24209d13ece63f181"
   },
-  "stage": "MOMENTUM",
+  "stage": "GROUNDING",
   "owner": "ORCHESTRATOR",
-  "reviewer": "INDEPENDENT_REVIEWER",
+  "reviewer": "HUMAN",
   "scope": [
-    "Inspect and freeze the current source baseline; record SHA-256 or Git SHA.",
-    "Establish a pinned, reproducible Luau and Rojo validation toolchain.",
-    "Design the continuous Valley–Ashram–Forest route and remove portal-menu feel from the first slice.",
-    "Specify and implement one meditation interaction with interruption-safe lifecycle.",
-    "Specify and implement courtyard sweeping with persistent, per-player environmental response.",
-    "Verify save/rejoin and fail-closed DataStore behaviour in a private development environment."
+    "Reconcile handbook, project adapter, task packets and current source candidate.",
+    "Correct stale or contradictory candidate hashes and unsupported evidence claims.",
+    "Define mandatory stage transitions, evidence classes, candidate invalidation and human approval boundaries.",
+    "Initialize Maestro engine workflow and record workflow ID, revision and append-only event verification when the engine runtime is available.",
+    "Create dependency-linked work items for the critical mechanics review and remediation."
   ],
   "exclusions": [
-    "Do not build all six regions in parallel.",
-    "No XP, currency, spiritual score, streak, leaderboard, FOMO, paid powers or combat.",
-    "No production Roblox place or production DataStore access.",
-    "No publishing, public outreach, spending or asset licensing commitments.",
-    "No claim of independent review unless a distinct reviewer actually executes it."
+    "No new gameplay features or region expansion.",
+    "No Roblox publishing or production DataStore access.",
+    "No claim that Maestro engine or independent reviewer is active unless directly verified."
   ],
   "dependencies": [
     "The Quiet Path Agent Build Handbook v2",
-    "Canonical immutable source baseline",
-    "Pinned Luau/Rojo toolchain",
-    "Private Roblox Studio development environment",
-    "DataStore failure-injection test plan",
-    "Candidate artifact: the-quiet-path-continuous-opening-build.zip (SHA-256 1174aaf682e40196090bbd1bfdd8866d286a72aa548144fbf1f886f72181a47c)"
+    "Maestro engine and task schema v2",
+    "Current candidate ZIP and SHA-256",
+    "Private Roblox Studio environment"
   ],
   "acceptance": [
-    "Baseline is identified by immutable SHA-256 or Git commit SHA.",
-    "Reproducible build and test commands are recorded and run.",
-    "Valley–Ashram–Forest is one continuous navigable first slice, not a portal menu.",
-    "Meditation and seva have explicit server authority, interruption and persistence semantics.",
-    "A world change persists for the correct player across leave/rejoin and does not replay its first-time moment on restore.",
-    "Failed profile load cannot write defaults over existing data.",
-    "Two-client test shows private state isolation and no blocking/griefing.",
-    "Independent review of the exact candidate records all findings; absent independent reviewer means the gate remains BLOCKED.",
-    "Phase 0 owner/playtest gates are reported individually as PASS, FAIL or BLOCKED with evidence."
+    "All project adapter documents agree on the same candidate identity and workflow state.",
+    "Every claim is labelled by evidence class and exact candidate identity.",
+    "The lifecycle policy makes GROUNDING, MOMENTUM, MASTERY and REPETITION mandatory.",
+    "Maestro engine workflow ID, revision and event chain are verified, or workflow execution is explicitly BLOCKED.",
+    "Critical mechanic defects become separate dependency-linked work items with acceptance tests.",
+    "No product phase advances without its handbook gate evidence."
   ],
   "evidence_required": [
-    "SHA-256 or Git SHA for the candidate",
-    "Pinned toolchain version output",
-    "Build and test command logs",
-    "Luau unit/integration test results",
-    "Roblox Studio runtime evidence",
-    "DataStore failure and rejoin test evidence",
-    "Two-client isolation test evidence",
-    "Independent review record",
-    "Human playtest notes for the handbook's unprompted world-change gate"
+    "Updated adapter and flow-control policy",
+    "Validated task packet against schemas/task.schema.json",
+    "Maestro engine state and event-chain verification OR explicit BLOCKED record",
+    "Candidate hash and evidence reconciliation"
   ],
   "risk": "R2",
-  "state": "IN_PROGRESS"
+  "state": "BLOCKED"
 }
