@@ -174,6 +174,6 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except Exception as exc:
-        OUT.write_text(json.dumps({"ok": False, "error": str(exc)}, indent=2) + "\\n")
+        OUT.write_text(json.dumps({"ok": False, "error": str(exc)}, indent=2) + "\n")
         print(f"maestro-worker: {exc}", file=sys.stderr)
         raise
